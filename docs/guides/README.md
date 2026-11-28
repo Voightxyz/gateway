@@ -1,0 +1,34 @@
+# Guides: coding agents with any model
+
+Each guide sets up one coding agent to run through Voight Router, so it can use any OpenAI-compatible model: a hosted provider, or your own vLLM, llama.cpp, Ollama or LM Studio. Every guide was tested end to end with the version it names: writing and editing files, running commands, and fixing code until its tests passed.
+
+| Agent | Format it speaks | Guide |
+|---|---|---|
+| Claude Code | Anthropic Messages, translated | [claude-code.md](claude-code.md) |
+| Codex CLI | OpenAI Responses, translated | [codex.md](codex.md) |
+| OpenCode | OpenAI Chat Completions | [opencode.md](opencode.md) |
+| Pi | OpenAI Chat Completions | [pi.md](pi.md) |
+| Oh My Pi | OpenAI Chat Completions | [oh-my-pi.md](oh-my-pi.md) |
+| Crush | OpenAI Chat Completions | [crush.md](crush.md) |
+| Cline | OpenAI Chat Completions | [cline.md](cline.md) |
+| Kilo Code | OpenAI Chat Completions | [kilo-code.md](kilo-code.md) |
+| Continue | OpenAI Chat Completions | [continue.md](continue.md) |
+| Aider | OpenAI Chat Completions | [aider.md](aider.md) |
+
+## Start the router
+
+Every guide starts the same way. Keys are read from environment variables, never from arguments:
+
+```bash
+export PROVIDER_API_KEY=...
+npx @voightxyz/router \
+  --upstream https://api.your-provider.com/v1 \
+  --api-key-env PROVIDER_API_KEY \
+  --model your-model-id
+```
+
+With `--model` set, every call goes to that model, whatever name the agent sends. Add more `--upstream` groups for fallback; see the [main README](../../README.md).
+
+## Choosing a model
+
+Coding agents send long prompts with many tools. Pick a model that calls tools reliably and has a large context window, and tell the agent the real window size where the guide shows how, so it compacts the conversation in time. The tests used Qwen 3.8 27B with a 131,072-token window.
