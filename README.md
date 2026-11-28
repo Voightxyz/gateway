@@ -14,9 +14,10 @@ Open-source LLM router and gateway. Use **Claude Code**, **Codex CLI** and ten m
 
 - **Format translation, both ways.** Anthropic Messages or the OpenAI Responses API in, OpenAI Chat Completions to the model, the caller's format out. Streaming, tool calls, images and tool errors included.
 - **OpenRouter compatible.** Fallback models, provider preferences, usage and reasoning options, and the `/api/v1` paths, so OpenRouter code switches by changing the base URL.
+- **Tool call repair.** Broken tool-call arguments from open models are fixed before they reach the agent: JSON syntax, and values that do not match the tool's schema.
 - **Fallback.** List several upstreams; if one fails before answering, the next one takes the call. Answers are never spliced across upstreams.
 - **One command, or a library.** Run it with `npx`, or import the translation functions into your own gateway.
-- **Small.** Zero runtime dependencies, Node 20+, about 50 kB packed.
+- **Small.** Zero runtime dependencies, Node 20+, about 60 kB packed.
 - **Nothing stored.** Prompts and answers only pass through memory. Logs hold method, path, upstream, status and time.
 
 ## Works with
@@ -92,6 +93,7 @@ The next upstream is tried when the current one is unreachable or answers 404, 4
 | `--host <addr>` | `127.0.0.1` | |
 | `--auth-token-env <NAME>` | | Require clients to send this token (`x-api-key` or `Authorization: Bearer`) |
 | `--timeout <seconds>` | `600` | Deadline for one call |
+| `--tool-repair <mode>` | `translated` | Where broken tool-call arguments are repaired: `translated`, `all` or `off`. See [Tool call repair](#tool-call-repair) |
 
 A single upstream can also come from `VOIGHT_ROUTER_UPSTREAM`, `VOIGHT_ROUTER_API_KEY` and `VOIGHT_ROUTER_MODEL`.
 
@@ -127,6 +129,29 @@ Anthropic Messages and OpenAI Responses requests are translated to Chat Completi
 
 The field-by-field tables are in [docs/translation.md](docs/translation.md). The translation layer runs in production in the hosted Voight Router and was tested with real sessions of Claude Code and Codex CLI.
 
+## Tool call repair
+
+Open models sometimes send tool-call arguments that are not valid JSON, or that are valid but do not match the tool's schema. Without repair, the agent gets a failed tool call and the model has to write it again. The router fixes what it can before the answer reaches the agent.
+
+**JSON syntax:** trailing or missing commas, raw line breaks and stray quotes inside strings (common when the model writes code into a file), single quotes, unquoted keys, `True`/`None`, comments, a code fence or text around the object, and closing brackets left out.
+
+**Values, against the tool's schema:** `"true"` where a boolean is expected, `"5"` where a number is, a number where a string is, and arrays or objects sent as a JSON string, such as a `todos` list.
+
+What it never does:
+
+- Repair an answer cut by the token limit. Finishing a half-written call would be a guess, so the agent sees that the model ran out of tokens.
+- Add, rename or remove a field, or touch a value whose schema uses `anyOf`, `oneOf`, `allOf`, `not` or `$ref`.
+- Keep a guess it cannot check. Reading a quote inside a string as part of the text, or adding a missing comma, is only kept when every field of the result is one the tool's schema declares. Otherwise, and whenever it cannot repair, the call stays as before: `{}` on the translated routes, and the model's own text on `/v1/chat/completions`.
+- Convert a number that would lose digits, such as a long id.
+
+| `--tool-repair` | Where |
+|---|---|
+| `translated` (default) | Answers translated for Claude Code, Codex and other Anthropic or Responses clients. Tool calls already arrive whole there, so streaming does not change. |
+| `all` | Also `/v1/chat/completions`. Streamed tool calls are then held back and sent whole, repaired, at the end of the answer, instead of as they are written. |
+| `off` | Nowhere. |
+
+Each repaired call adds `repaired=N` to the router's log line for that request. The content is never logged.
+
 ## Use it as a library
 
 ```ts
@@ -143,6 +168,8 @@ const stream = createAnthropicStream({ publicModel: 'model-id' })
 ```
 
 The Responses API works the same way with `responsesToOpenAI`, `openAIToResponses` and `createResponsesStream`; pass the `context` the request translation returns to the answer builders.
+
+The answer builders repair broken tool-call arguments by default; pass `repair: { schemas, onRepair }` (built with `toolSchemas(body.tools)`) to add the schema fixes and count repairs, or `repair: { enabled: false }` to turn it off. `repairToolArguments(args, schema)` repairs one call's arguments on its own.
 
 Or mount the whole gateway in your own Node server:
 
@@ -166,11 +193,11 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 - PDF and file documents are not supported yet.
 - Nothing is stored, so `previous_response_id` is refused: send the whole conversation each time, as Codex does.
 - `/v1/messages/count_tokens` is not implemented.
+- Tool calls a model writes as plain text (for example `<tool_call>{...}</tool_call>` when its server does not parse them) are not turned into calls. Configure the model server's tool parser instead.
 - Claude Code assumes a Claude-sized context window. On a model with a smaller one, run `/compact` or start a new session before you reach the model's limit.
 
 ## Roadmap
 
-- Repair of malformed JSON and tool calls.
 - Prompt caching.
 - More tested agent guides.
 

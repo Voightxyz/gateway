@@ -1,5 +1,6 @@
 import { readUsage } from './usage.js'
 import { createSseRewriter, type StreamStats } from './sse.js'
+import { finalToolArgs, type ToolRepairOptions } from './repair.js'
 
 /**
  * Anthropic Messages format ↔ OpenAI Chat Completions. Pure: no I/O.
@@ -272,21 +273,27 @@ const anthropicUsage = (raw: unknown) => {
   return { input_tokens: u?.promptTokens ?? 0, output_tokens: u?.completionTokens ?? 0 }
 }
 
-/** Non-streaming OpenAI completion → Anthropic message. */
-export function openAIToAnthropic(json: Obj, publicModel: string, id: string = newMessageId()): Obj {
+/**
+ * Non-streaming OpenAI completion → Anthropic message. Broken tool-call
+ * arguments are repaired (see `ToolRepairOptions`); pass `repair` to give the
+ * tool schemas, count repairs or turn it off.
+ */
+export function openAIToAnthropic(json: Obj, publicModel: string, id: string = newMessageId(), repair?: ToolRepairOptions): Obj {
   const choice = Array.isArray(json.choices) && isObj(json.choices[0]) ? (json.choices[0] as Obj) : {}
   const msg = isObj(choice.message) ? choice.message : {}
   const content: Obj[] = []
   const text = typeof msg.content === 'string' ? msg.content.replace(/^\s+/, '') : ''
   if (text !== '') content.push({ type: 'text', text })
   const calls = Array.isArray(msg.tool_calls) ? msg.tool_calls.filter(isObj) : []
+  const truncated = choice.finish_reason === 'length'
   for (const c of calls) {
     const fn = isObj(c.function) ? c.function : {}
+    const name = String(fn.name ?? '')
     content.push({
       type: 'tool_use',
       id: typeof c.id === 'string' && c.id !== '' ? c.id : newToolId(),
-      name: String(fn.name ?? ''),
-      input: JSON.parse(toolArgsJson(typeof fn.arguments === 'string' ? fn.arguments : '')) as Obj,
+      name,
+      input: JSON.parse(finalToolArgs(name, typeof fn.arguments === 'string' ? fn.arguments : '', repair, truncated)) as Obj,
     })
   }
   return {
@@ -322,9 +329,16 @@ const sse = (type: string, data: unknown) => `event: ${type}\ndata: ${JSON.strin
  * one block each, so arguments split across chunks (or interleaved between
  * parallel calls) always arrive as valid JSON. While the source is only
  * reasoning (nothing to show), a `ping` goes out every `pingEveryMs` so the
- * connection never looks idle.
+ * connection never looks idle. Broken tool-call arguments are repaired before
+ * they go out (see `ToolRepairOptions`).
  */
-export function createAnthropicStream(opts: { publicModel: string; messageId?: string; now?: () => number; pingEveryMs?: number }): AnthropicStream {
+export function createAnthropicStream(opts: {
+  publicModel: string
+  messageId?: string
+  now?: () => number
+  pingEveryMs?: number
+  repair?: ToolRepairOptions
+}): AnthropicStream {
   const rw = createSseRewriter({ publicModel: opts.publicModel, callerWantsUsage: true })
   const now = opts.now ?? Date.now
   const pingEvery = opts.pingEveryMs ?? 5000
@@ -364,7 +378,8 @@ export function createAnthropicStream(opts: { publicModel: string; messageId?: s
       if (t.id === '') t.id = newToolId()
       const index = nextIndex++
       out += sse('content_block_start', { type: 'content_block_start', index, content_block: { type: 'tool_use', id: t.id, name: t.name, input: {} } })
-      out += sse('content_block_delta', { type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json: toolArgsJson(t.args) } })
+      const args = finalToolArgs(t.name, t.args, opts.repair, finish === 'length')
+      out += sse('content_block_delta', { type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json: args } })
       out += sse('content_block_stop', { type: 'content_block_stop', index })
     }
     const usage = rw.stats.usage

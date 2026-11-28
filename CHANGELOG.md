@@ -2,10 +2,12 @@
 
 All notable changes to `@voightxyz/router`. Versions follow [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 0.1.2 (unreleased)
 
 ### Added
 
+- **Tool call repair.** Broken tool-call arguments are fixed before they reach the agent: JSON syntax (trailing or missing commas, raw line breaks and stray quotes in strings, single quotes, unquoted keys, Python literals, comments, a code fence or text around the object, missing closing brackets) and values that do not match the tool's schema (booleans, numbers and strings, arrays and objects sent as JSON strings). Nothing is invented: a guessed reading is only kept when every field is one the tool's schema declares, numbers that would lose digits are not converted, and an answer cut by the token limit is never repaired. On by default for Anthropic and Responses callers; `--tool-repair all` adds `/v1/chat/completions`, `--tool-repair off` turns it off. Repairs are counted in the log line, never with content.
+- Library: `repairToolArguments`, `repairJson`, `coerceToSchema`, `toolSchemas`, `repairChatCompletion`, `createToolCallRepairStream`, and a `repair` option on the answer builders.
 - Tested setup guides for 12 coding agents in [docs/guides](docs/guides/README.md): Claude Code, Codex CLI, OpenCode, Pi, Oh My Pi, Crush, Cline, Roo Code, Kilo Code, Continue, Aider and Goose.
 - Field-by-field translation reference in [docs/translation.md](docs/translation.md).
 - Contributing guide and security policy.

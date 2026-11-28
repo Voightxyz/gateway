@@ -326,3 +326,52 @@ test('a finished answer without [DONE] still closes properly; nothing is sent tw
   assert.equal(s.end(false), '')
   assert.equal(s.push(chunk({ content: 'late' })), '')
 })
+
+// ---------------------------------------------------------------- tool repair
+
+const BASH_SCHEMA = { type: 'object', properties: { command: { type: 'string' }, timeout: { type: 'number' } }, required: ['command'] }
+const toolJson = (out: string) =>
+  events(out)
+    .filter((e) => (e.data.delta as Obj | undefined)?.type === 'input_json_delta')
+    .map((e) => JSON.parse((e.data.delta as Obj).partial_json as string) as Obj)
+
+test('broken tool arguments are repaired in the stream (syntax and schema), and each repair is reported', () => {
+  const names: string[] = []
+  const s = createAnthropicStream({ publicModel: 'm', repair: { schemas: { Bash: BASH_SCHEMA }, onRepair: (n) => names.push(n) } })
+  let out = s.push(chunk({ tool_calls: [{ index: 0, id: 'call_a', type: 'function', function: { name: 'Bash', arguments: '{"command": "echo "hi"\nls", ' } }] }))
+  out += s.push(chunk({ tool_calls: [{ index: 0, function: { arguments: '"timeout": "5000",}' } }] }))
+  out += s.push(chunk({ tool_calls: [{ index: 1, id: 'call_b', type: 'function', function: { name: 'Read', arguments: '{"path":"a.txt"}' } }] }))
+  out += s.push(chunk({}, 'tool_calls') + DONE) + s.flush() + s.end(false)
+  assert.deepEqual(toolJson(out), [{ command: 'echo "hi"\nls', timeout: 5000 }, { path: 'a.txt' }])
+  assert.deepEqual(names, ['Bash'], 'only the broken call counts as repaired')
+})
+
+test('an answer cut by the token limit is never repaired; repair off keeps the old behaviour', () => {
+  const cut = createAnthropicStream({ publicModel: 'm' })
+  let out = cut.push(chunk({ tool_calls: [{ index: 0, id: 'call_a', type: 'function', function: { name: 'Write', arguments: '{"content": "half a fi' } }] }))
+  out += cut.push(chunk({}, 'length') + DONE) + cut.flush() + cut.end(false)
+  assert.deepEqual(toolJson(out), [{}])
+  assert.equal((events(out).find((e) => e.ev === 'message_delta')!.data.delta as Obj).stop_reason, 'max_tokens')
+
+  const off = createAnthropicStream({ publicModel: 'm', repair: { enabled: false } })
+  out = off.push(chunk({ tool_calls: [{ index: 0, id: 'call_a', type: 'function', function: { name: 'Bash', arguments: '{"command": "ls",}' } }] }))
+  out += off.push(chunk({}, 'tool_calls') + DONE) + off.flush() + off.end(false)
+  assert.deepEqual(toolJson(out), [{}])
+})
+
+test('non-streaming answers are repaired the same way', () => {
+  let count = 0
+  const json = {
+    choices: [
+      {
+        message: { role: 'assistant', content: null, tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'Bash', arguments: "{'command': 'ls', 'timeout': '10'}" } }] },
+        finish_reason: 'tool_calls',
+      },
+    ],
+  }
+  const msg = openAIToAnthropic(json, 'm', 'msg_1', { schemas: { Bash: BASH_SCHEMA }, onRepair: () => count++ })
+  assert.deepEqual((msg.content as Obj[])[0].input, { command: 'ls', timeout: 10 })
+  assert.equal(count, 1)
+  // Without options, syntax is still repaired (no schema fixes).
+  assert.deepEqual(((openAIToAnthropic(json, 'm').content as Obj[])[0]).input, { command: 'ls', timeout: '10' })
+})

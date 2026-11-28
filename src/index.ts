@@ -30,6 +30,16 @@ export {
   type ResponsesTool,
   type TranslatedResponsesRequest,
 } from './responses.js'
+export {
+  coerceToSchema,
+  finalToolArgs,
+  repairJson,
+  repairToolArguments,
+  toolSchemas,
+  type ToolRepairOptions,
+  type ToolSchemas,
+} from './repair.js'
+export { createToolCallRepairStream, repairChatCompletion, type ToolCallRepairStream } from './toolcalls.js'
 export { readUsage, type Usage } from './usage.js'
 export {
   callUpstream,
@@ -41,5 +51,5 @@ export {
   type FallbackResult,
   type Upstream,
 } from './upstream.js'
-export { createRouterHandler, startRouter, type RouterOptions } from './server.js'
+export { createRouterHandler, startRouter, TOOL_REPAIR_MODES, type RouterOptions, type ToolRepairMode } from './server.js'
 export { VERSION } from './version.js'

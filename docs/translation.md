@@ -19,7 +19,7 @@ Used by Claude Code and the Anthropic SDKs, on `POST /v1/messages`.
 On the way back:
 
 - Text streams as it arrives.
-- Tool calls are sent whole at the end of the answer, one `tool_use` block each, so their JSON is valid even when the upstream splits or interleaves them.
+- Tool calls are sent whole at the end of the answer, one `tool_use` block each, so their JSON is valid even when the upstream splits or interleaves them. Broken arguments are repaired first; see [Tool call repair](../README.md#tool-call-repair).
 - Reasoning from the model is counted in the usage but not shown. While the model only reasons, a `ping` event goes out every 5 seconds so the connection never looks idle.
 - A stream that stops before the answer is finished ends with an Anthropic `error` event, never with a fake end.
 - Errors use the caller's format: Anthropic error types on `/v1/messages`, OpenAI errors on `/v1/chat/completions` and `/v1/responses`.

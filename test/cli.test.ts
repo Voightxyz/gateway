@@ -26,3 +26,12 @@ test('help, version and usage errors', () => {
     assert.throws(() => parseArgs(argv, {}), UsageError, JSON.stringify(argv))
   }
 })
+
+test('--tool-repair takes translated, all or off', () => {
+  const base = ['--upstream', 'https://a.example/v1']
+  const cfg = parseArgs(base, {})
+  assert.equal(typeof cfg === 'string' ? null : cfg.toolRepair, 'translated')
+  const all = parseArgs([...base, '--tool-repair', 'all'], {})
+  assert.equal(typeof all === 'string' ? null : all.toolRepair, 'all')
+  assert.throws(() => parseArgs([...base, '--tool-repair', 'everything'], {}), UsageError)
+})

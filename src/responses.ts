@@ -1,4 +1,4 @@
-import { toolArgsJson } from './anthropic.js'
+import { finalToolArgs, toolSchemas, type ToolRepairOptions, type ToolSchemas } from './repair.js'
 import { createSseRewriter, type StreamStats } from './sse.js'
 import { readUsage, type Usage } from './usage.js'
 
@@ -40,6 +40,8 @@ export type ResponsesContext = {
   tools: Record<string, ResponsesTool>
   /** Request settings echoed in the response object. */
   echo: Obj
+  /** Upstream function name → its parameters schema, for repairing broken arguments. */
+  schemas?: ToolSchemas
 }
 
 export type TranslatedResponsesRequest =
@@ -342,7 +344,7 @@ export function responsesToOpenAI(body: Obj): TranslatedResponsesRequest {
     metadata: isObj(body.metadata) ? body.metadata : {},
     store: false,
   }
-  return { ok: true, body: out, context: { tools: names.tools, echo } }
+  return { ok: true, body: out, context: { tools: names.tools, echo, schemas: toolSchemas(tools) } }
 }
 
 // ---------------------------------------------------------------- response
@@ -375,15 +377,20 @@ function customInput(args: string): string {
   return args
 }
 
-/** One upstream tool call → the caller's output item (function_call or custom_tool_call). */
-function toolItem(call: Call, ctx: ResponsesContext): Obj {
+/**
+ * One upstream tool call → the caller's output item (function_call or
+ * custom_tool_call). Broken function arguments are repaired, with the
+ * request's schemas unless `repair` gives others.
+ */
+function toolItem(call: Call, ctx: ResponsesContext, repair: ToolRepairOptions | undefined, truncated: boolean): Obj {
   const t = ctx.tools[call.name]
   const callId = call.id !== '' ? call.id : `call_${hex()}`
   const ns = t?.namespace ? { namespace: t.namespace } : {}
   if (t?.kind === 'custom') {
     return { type: 'custom_tool_call', id: `ctc_${hex()}`, status: 'completed', call_id: callId, name: t.name, ...ns, input: customInput(call.args) }
   }
-  return { type: 'function_call', id: `fc_${hex()}`, status: 'completed', call_id: callId, name: t?.name ?? call.name, ...ns, arguments: toolArgsJson(call.args) }
+  const withSchemas: ToolRepairOptions = { ...repair, schemas: repair?.schemas ?? ctx.schemas }
+  return { type: 'function_call', id: `fc_${hex()}`, status: 'completed', call_id: callId, name: t?.name ?? call.name, ...ns, arguments: finalToolArgs(call.name, call.args, withSchemas, truncated) }
 }
 
 const messageItem = (id: string, text: string, status: 'in_progress' | 'completed'): Obj => ({
@@ -418,10 +425,10 @@ function responseObject(o: { id: string; createdAt: number; model: string; ctx: 
   }
 }
 
-/** Non-streaming Chat completion → Responses object. */
+/** Non-streaming Chat completion → Responses object. Broken tool-call arguments are repaired (see `ToolRepairOptions`). */
 export function openAIToResponses(
   json: Obj,
-  opts: { publicModel: string; context: ResponsesContext; id?: string; createdAt?: number },
+  opts: { publicModel: string; context: ResponsesContext; id?: string; createdAt?: number; repair?: ToolRepairOptions },
 ): Obj {
   const choice = Array.isArray(json.choices) && isObj(json.choices[0]) ? (json.choices[0] as Obj) : {}
   const msg = isObj(choice.message) ? choice.message : {}
@@ -431,7 +438,8 @@ export function openAIToResponses(
   const calls = Array.isArray(msg.tool_calls) ? msg.tool_calls.filter(isObj) : []
   for (const c of calls) {
     const fn = isObj(c.function) ? c.function : {}
-    output.push(toolItem({ id: typeof c.id === 'string' ? c.id : '', name: String(fn.name ?? ''), args: typeof fn.arguments === 'string' ? fn.arguments : '' }, opts.context))
+    const call = { id: typeof c.id === 'string' ? c.id : '', name: String(fn.name ?? ''), args: typeof fn.arguments === 'string' ? fn.arguments : '' }
+    output.push(toolItem(call, opts.context, opts.repair, choice.finish_reason === 'length'))
   }
   const reason = incompleteReason(choice.finish_reason)
   return responseObject({
@@ -472,6 +480,7 @@ export function createResponsesStream(opts: {
   responseId?: string
   now?: () => number
   pingEveryMs?: number
+  repair?: ToolRepairOptions
 }): ResponsesStream {
   const rw = createSseRewriter({ publicModel: opts.publicModel, callerWantsUsage: true })
   const now = opts.now ?? Date.now
@@ -522,7 +531,7 @@ export function createResponsesStream(opts: {
     finished = true
     let out = start() + closeText()
     for (const k of toolOrder) {
-      const item = toolItem(tools.get(k)!, opts.context)
+      const item = toolItem(tools.get(k)!, opts.context, opts.repair, finish === 'length')
       const output_index = nextIndex++
       const itemId = item.id as string
       if (item.type === 'custom_tool_call') {

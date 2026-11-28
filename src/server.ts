@@ -2,8 +2,10 @@ import http, { type IncomingMessage, type ServerResponse } from 'node:http'
 import { timingSafeEqual } from 'node:crypto'
 import { anthropicError, anthropicToOpenAI, createAnthropicStream, openAIToAnthropic } from './anthropic.js'
 import { applyProviderPreferences, splitOpenRouterRequest, stripReasoning, type OpenRouterExtras } from './openrouter.js'
+import { toolSchemas, type ToolRepairOptions } from './repair.js'
 import { createResponsesStream, openAIToResponses, responsesToOpenAI, type ResponsesContext } from './responses.js'
 import { createSseRewriter } from './sse.js'
+import { createToolCallRepairStream, repairChatCompletion } from './toolcalls.js'
 import { callWithFallback, isRetryableStatus, upstreamName, type FallbackResult, type Upstream } from './upstream.js'
 import { VERSION } from './version.js'
 
@@ -19,7 +21,20 @@ import { VERSION } from './version.js'
  * Requests go to the upstreams in order, falling back to the next one when
  * an upstream fails before answering. Nothing is stored: prompts and answers
  * only pass through memory.
+ *
+ * Broken tool-call arguments are repaired on the translated routes, and on
+ * `/v1/chat/completions` too when `toolRepair` is `all` (see repair.ts).
  */
+
+/**
+ * Where broken tool-call arguments are repaired:
+ *  - `translated` (default): answers translated for Anthropic and Responses callers.
+ *  - `all`: those, plus `/v1/chat/completions` (streamed tool calls then arrive whole, at the end).
+ *  - `off`: nowhere; unreadable arguments on translated routes become `{}`.
+ */
+export type ToolRepairMode = 'translated' | 'all' | 'off'
+
+export const TOOL_REPAIR_MODES: readonly ToolRepairMode[] = ['translated', 'all', 'off']
 
 export type RouterOptions = {
   /** OpenAI-compatible upstreams, in fallback order. */
@@ -31,8 +46,10 @@ export type RouterOptions = {
   /** Largest accepted request body, in bytes. Default 20 MB. */
   maxBodyBytes?: number
   fetch?: typeof fetch
-  /** One line per call (method, path, upstream, status, time). Never content. */
+  /** One line per call (method, path, upstream, status, time, repaired tool calls). Never content. */
   log?: (line: string) => void
+  /** Where broken tool-call arguments are repaired. Default `translated`. */
+  toolRepair?: ToolRepairMode
 }
 
 type Format = 'openai' | 'anthropic' | 'responses'
@@ -93,6 +110,15 @@ function readBody(req: IncomingMessage, max: number): Promise<Buffer | 'too_larg
 }
 
 /** Upstream failure → the status the caller sees. */
+type Pipe = { push(text: string): string; flush(): string }
+
+/** Runs a stream through `a`, then `b`. */
+function chain(a: Pipe | null, b: Pipe | null): Pipe | null {
+  if (!a) return b
+  if (!b) return a
+  return { push: (text) => b.push(a.push(text)), flush: () => b.push(a.flush()) + b.flush() }
+}
+
 function callerStatus(upstreamStatus: number): number {
   if (upstreamStatus === 400 || upstreamStatus === 422) return 400
   if (upstreamStatus === 401 || upstreamStatus === 403) return 502 // the upstream refused OUR key, not the caller's
@@ -105,6 +131,7 @@ export function createRouterHandler(opts: RouterOptions) {
   const maxBody = opts.maxBodyBytes ?? 20 * 1024 * 1024
   const log = opts.log ?? (() => {})
   const fetchImpl = opts.fetch ?? fetch
+  const repairMode: ToolRepairMode = opts.toolRepair ?? 'translated'
 
   async function handleCall(req: IncomingMessage, res: ServerResponse, format: Format, path: string) {
     const t0 = Date.now()
@@ -173,13 +200,22 @@ export function createRouterHandler(opts: RouterOptions) {
 
     const publicModel = typeof parsed.model === 'string' && parsed.model !== '' ? parsed.model : (result.upstream.model ?? 'unknown')
     const stream = body.stream === true
+    let repaired = 0
+    const repair: ToolRepairOptions = {
+      enabled: repairMode !== 'off',
+      schemas: toolSchemas(body.tools),
+      onRepair: () => {
+        repaired++
+      },
+    }
     try {
       if (!stream) {
         const json = (await result.response.json().catch(() => null)) as unknown
         if (!isObj(json)) return sendError(res, format, 502, 'The upstream sent an unreadable answer.')
-        if (format === 'anthropic') return sendJson(res, 200, openAIToAnthropic(json, publicModel))
-        if (context) return sendJson(res, 200, openAIToResponses(json, { publicModel, context }))
-        return sendJson(res, 200, extras?.excludeReasoning ? stripReasoning(json) : json)
+        if (format === 'anthropic') return sendJson(res, 200, openAIToAnthropic(json, publicModel, undefined, repair))
+        if (context) return sendJson(res, 200, openAIToResponses(json, { publicModel, context, repair }))
+        const answer = repairMode === 'all' ? repairChatCompletion(json, repair) : json
+        return sendJson(res, 200, extras?.excludeReasoning ? stripReasoning(answer) : answer)
       }
 
       res.writeHead(200, {
@@ -192,10 +228,11 @@ export function createRouterHandler(opts: RouterOptions) {
         if (text && !res.writableEnded && !res.destroyed) res.write(text)
       }
       const translator =
-        format === 'anthropic' ? createAnthropicStream({ publicModel }) : context ? createResponsesStream({ publicModel, context }) : null
-      // OpenAI streams pass through untouched unless reasoning must be hidden.
+        format === 'anthropic' ? createAnthropicStream({ publicModel, repair }) : context ? createResponsesStream({ publicModel, context, repair }) : null
+      // OpenAI streams pass through untouched unless reasoning must be hidden or tool calls repaired.
       const rewriter = !translator && extras?.excludeReasoning ? createSseRewriter({ callerWantsUsage: true, stripReasoning: true }) : null
-      const pipe = translator ?? rewriter
+      const fixer = !translator && repairMode === 'all' && Array.isArray(body.tools) && body.tools.length > 0 ? createToolCallRepairStream(repair) : null
+      const pipe: Pipe | null = translator ?? chain(rewriter, fixer)
       const decoder = new TextDecoder()
       let failed = false
       try {
@@ -218,7 +255,7 @@ export function createRouterHandler(opts: RouterOptions) {
       }
     } finally {
       clearTimeout(deadline)
-      log(`${req.method} ${path} -> ${upstreamName(result.upstream)} ${res.statusCode} ${Date.now() - t0}ms`)
+      log(`${req.method} ${path} -> ${upstreamName(result.upstream)} ${res.statusCode} ${Date.now() - t0}ms${repaired > 0 ? ` repaired=${repaired}` : ''}`)
     }
   }
 

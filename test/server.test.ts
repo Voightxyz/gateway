@@ -244,3 +244,58 @@ test('Responses errors use the OpenAI error shape', async () => {
   assert.equal(r.calls.length, 0)
   await r.close()
 })
+
+// ---------------------------------------------------------------- tool repair
+
+const BASH_TOOL = { type: 'function', function: { name: 'Bash', parameters: { type: 'object', properties: { command: { type: 'string' }, timeout: { type: 'number' } } } } }
+const brokenCall = () =>
+  Response.json({ id: 'c', choices: [{ message: { role: 'assistant', content: null, tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'Bash', arguments: '{"command": "ls", "timeout": "30",}' } }] }, finish_reason: 'tool_calls' }] })
+
+test('tool repair: translated routes by default, logged; /v1/chat/completions only with all; off turns it off', async () => {
+  const lines: string[] = []
+  const r = await withRouter(() => brokenCall(), { log: (l) => lines.push(l) })
+  const anthropicTools = [{ name: 'Bash', input_schema: BASH_TOOL.function.parameters }]
+  const msg = (await (await post(`${r.base}/v1/messages`, { model: 'm', max_tokens: 50, tools: anthropicTools, messages: [{ role: 'user', content: 'ls' }] })).json()) as Obj
+  assert.deepEqual((msg.content as Obj[])[0].input, { command: 'ls', timeout: 30 })
+  assert.match(lines.at(-1) ?? '', / repaired=1$/)
+  // Default mode: OpenAI answers pass through untouched.
+  const raw = (await (await post(`${r.base}/v1/chat/completions`, { model: 'm', tools: [BASH_TOOL], messages: [{ role: 'user', content: 'ls' }] })).json()) as Obj
+  assert.equal(JSON.stringify(raw).includes('\\"timeout\\": \\"30\\",}'), true)
+  assert.doesNotMatch(lines.at(-1) ?? '', /repaired/)
+  await r.close()
+
+  const all = await withRouter(() => brokenCall(), { toolRepair: 'all' })
+  const fixed = (await (await post(`${all.base}/v1/chat/completions`, { model: 'm', tools: [BASH_TOOL], messages: [{ role: 'user', content: 'ls' }] })).json()) as Obj
+  const args = ((((fixed.choices as Obj[])[0].message as Obj).tool_calls as Obj[])[0].function as Obj).arguments
+  assert.deepEqual(JSON.parse(args as string), { command: 'ls', timeout: 30 })
+  await all.close()
+
+  const off = await withRouter(() => brokenCall(), { toolRepair: 'off' })
+  const none = (await (await post(`${off.base}/v1/messages`, { model: 'm', max_tokens: 50, tools: anthropicTools, messages: [{ role: 'user', content: 'ls' }] })).json()) as Obj
+  assert.deepEqual((none.content as Obj[])[0].input, {})
+  await off.close()
+})
+
+test('tool repair "all" on a streamed OpenAI answer: the call arrives whole and repaired', async () => {
+  const r = await withRouter(
+    () =>
+      new Response(
+        sseOf(
+          { id: 'c', choices: [{ index: 0, delta: { role: 'assistant', tool_calls: [{ index: 0, id: 'call_1', type: 'function', function: { name: 'Bash', arguments: "{'command': " } }] }, finish_reason: null }] },
+          { id: 'c', choices: [{ index: 0, delta: { tool_calls: [{ index: 0, function: { arguments: "'pwd'}" } }] }, finish_reason: null }] },
+          { id: 'c', choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] },
+          '[DONE]',
+        ),
+        { headers: { 'content-type': 'text/event-stream' } },
+      ),
+    { toolRepair: 'all' },
+  )
+  const res = await post(`${r.base}/v1/chat/completions`, { model: 'm', stream: true, tools: [BASH_TOOL], messages: [{ role: 'user', content: 'pwd' }] })
+  const text = await res.text()
+  const datas = text.split('\n').filter((l) => l.startsWith('data: {')).map((l) => JSON.parse(l.slice(6)) as Obj)
+  const calls = datas.flatMap((d) => (((d.choices as Obj[])[0]?.delta as Obj | undefined)?.tool_calls as Obj[] | undefined) ?? [])
+  assert.equal(calls.length, 1)
+  assert.deepEqual(calls[0].function, { name: 'Bash', arguments: '{"command":"pwd"}' })
+  assert.ok(text.trimEnd().endsWith('data: [DONE]'))
+  await r.close()
+})

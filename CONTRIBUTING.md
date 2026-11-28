@@ -22,6 +22,8 @@ CI runs the same four steps on Node 20, 22 and 24 for every pull request.
 | `src/anthropic.ts` | Anthropic Messages ↔ Chat Completions translation, requests, answers and streams |
 | `src/responses.ts` | OpenAI Responses ↔ Chat Completions translation |
 | `src/openrouter.ts` | The OpenRouter request extras: fallback models, provider preferences, usage and reasoning options |
+| `src/repair.ts` | Repair of broken tool-call arguments: JSON syntax and values against the tool's schema |
+| `src/toolcalls.ts` | Tool-call repair for answers that pass through untouched otherwise (`--tool-repair all`) |
 | `src/sse.ts` | Line-by-line rewriter for upstream streams |
 | `src/upstream.ts` | Calls to upstreams and fallback between them |
 | `src/server.ts` | The HTTP gateway: routes, auth token, errors |

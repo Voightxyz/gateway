@@ -282,3 +282,30 @@ test('streaming: while the model only reasons, response.in_progress keeps the co
     ['response.in_progress'],
   )
 })
+
+// ---------------------------------------------------------------- tool repair
+
+test('broken function arguments are repaired with the schemas from the request, streaming and not', () => {
+  const tools = [{ type: 'function', name: 'exec_command', parameters: { type: 'object', properties: { cmd: { type: 'string' }, timeout_ms: { type: 'number' } }, required: ['cmd'] } }]
+  const { context } = ok({ model: 'm', input: 'list files', tools })
+  assert.deepEqual(Object.keys(context.schemas ?? {}), ['exec_command'])
+
+  let streamed = 0
+  const s = createResponsesStream({ publicModel: 'm', context, repair: { onRepair: () => streamed++ } })
+  const evs = events(
+    s.push(
+      sseOf(
+        { choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'call_1', type: 'function', function: { name: 'exec_command', arguments: '{"cmd": "ls -la", "timeout_ms": "3000",' } }] }, finish_reason: null }] },
+        { choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] },
+        '[DONE]',
+      ),
+    ) + s.end(false),
+  )
+  const done = evs.find((e) => e.type === 'response.function_call_arguments.done')!
+  assert.deepEqual(JSON.parse(done.arguments as string), { cmd: 'ls -la', timeout_ms: 3000 })
+  assert.equal(streamed, 1)
+
+  const json = { choices: [{ message: { role: 'assistant', tool_calls: [{ id: 'call_2', type: 'function', function: { name: 'exec_command', arguments: '```json\n{"cmd": "pwd"}\n```' } }] }, finish_reason: 'tool_calls' }] }
+  const out = openAIToResponses(json, { publicModel: 'm', context })
+  assert.deepEqual(JSON.parse(((out.output as Obj[])[0]).arguments as string), { cmd: 'pwd' })
+})

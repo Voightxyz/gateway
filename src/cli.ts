@@ -1,4 +1,4 @@
-import { startRouter } from './server.js'
+import { startRouter, TOOL_REPAIR_MODES, type ToolRepairMode } from './server.js'
 import { upstreamName, type Upstream } from './upstream.js'
 import { VERSION } from './version.js'
 
@@ -19,6 +19,9 @@ Options:
   --host <addr>            Address to bind (default 127.0.0.1)
   --auth-token-env <NAME>  Require clients to send the token in this environment variable
   --timeout <seconds>      Deadline for one call (default 600)
+  --tool-repair <mode>     Where broken tool-call arguments are repaired: translated (default:
+                           Anthropic and Responses callers), all (also /v1/chat/completions,
+                           where streamed tool calls then arrive whole), or off
   -v, --version            Print the version
   -h, --help               Print this help
 
@@ -35,7 +38,7 @@ function fail(message: string): never {
   throw new UsageError(message)
 }
 
-export type CliConfig = { upstreams: Upstream[]; port: number; host: string; authToken?: string; timeoutMs: number }
+export type CliConfig = { upstreams: Upstream[]; port: number; host: string; authToken?: string; timeoutMs: number; toolRepair: ToolRepairMode }
 
 /** Reads the options. `help`/`version` are returned, usage errors are thrown as UsageError. */
 export function parseArgs(argv: string[], env: NodeJS.ProcessEnv): CliConfig | 'help' | 'version' {
@@ -44,6 +47,7 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv): CliConfig | '
   let host = '127.0.0.1'
   let authToken: string | undefined
   let timeoutMs = 600_000
+  let toolRepair: ToolRepairMode = 'translated'
 
   const value = (i: number, flag: string): string => {
     const v = argv[i + 1]
@@ -100,6 +104,12 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv): CliConfig | '
         timeoutMs = Math.round(s * 1000)
         break
       }
+      case '--tool-repair': {
+        const mode = value(i++, a)
+        if (!(TOOL_REPAIR_MODES as readonly string[]).includes(mode)) fail(`--tool-repair must be one of: ${TOOL_REPAIR_MODES.join(', ')}`)
+        toolRepair = mode as ToolRepairMode
+        break
+      }
       default:
         fail(`unknown option ${a}`)
     }
@@ -116,7 +126,7 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv): CliConfig | '
       fail(`not a valid URL: ${u.baseUrl}`)
     }
   }
-  return { upstreams, port, host, authToken, timeoutMs }
+  return { upstreams, port, host, authToken, timeoutMs, toolRepair }
 }
 
 const isLoopback = (host: string) => host === '127.0.0.1' || host === 'localhost' || host === '::1'
