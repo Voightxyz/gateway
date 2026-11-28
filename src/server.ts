@@ -1,0 +1,225 @@
+import http, { type IncomingMessage, type ServerResponse } from 'node:http'
+import { timingSafeEqual } from 'node:crypto'
+import { anthropicError, anthropicToOpenAI, createAnthropicStream, openAIToAnthropic } from './anthropic.js'
+import { callWithFallback, upstreamName, type Upstream } from './upstream.js'
+import { VERSION } from './version.js'
+
+/**
+ * A minimal HTTP gateway with no dependencies beyond Node itself.
+ *
+ *   POST /v1/chat/completions   OpenAI format, passed through
+ *   POST /v1/messages           Anthropic format (Claude Code), translated
+ *   GET  /v1/models             the configured models
+ *   GET  /health
+ *
+ * Requests go to the upstreams in order, falling back to the next one when
+ * an upstream fails before answering. Nothing is stored: prompts and answers
+ * only pass through memory.
+ */
+
+export type RouterOptions = {
+  /** OpenAI-compatible upstreams, in fallback order. */
+  upstreams: Upstream[]
+  /** When set, callers must send it as `x-api-key` or `Authorization: Bearer`. */
+  authToken?: string
+  /** Deadline for one call, in ms. Default 10 minutes. */
+  timeoutMs?: number
+  /** Largest accepted request body, in bytes. Default 20 MB. */
+  maxBodyBytes?: number
+  fetch?: typeof fetch
+  /** One line per call (method, path, upstream, status, time). Never content. */
+  log?: (line: string) => void
+}
+
+type Format = 'openai' | 'anthropic'
+type Obj = Record<string, unknown>
+
+const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v)
+
+function openAIErrorType(status: number): string {
+  if (status === 400 || status === 404 || status === 413) return 'invalid_request_error'
+  if (status === 401) return 'authentication_error'
+  if (status === 403) return 'permission_error'
+  if (status === 429) return 'rate_limit_error'
+  return 'api_error'
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown) {
+  if (res.headersSent || res.writableEnded) return
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' })
+  res.end(JSON.stringify(body))
+}
+
+function sendError(res: ServerResponse, format: Format, status: number, message: string) {
+  if (format === 'anthropic') return sendJson(res, status, anthropicError(status, message))
+  return sendJson(res, status, { error: { message, type: openAIErrorType(status), param: null, code: null } })
+}
+
+function callerToken(req: IncomingMessage): string | null {
+  const auth = req.headers.authorization
+  if (typeof auth === 'string' && /^bearer\s+/i.test(auth)) return auth.replace(/^bearer\s+/i, '').trim()
+  const raw = req.headers['x-api-key']
+  const key = Array.isArray(raw) ? raw[0] : raw
+  return typeof key === 'string' && key.trim() !== '' ? key.trim() : null
+}
+
+function sameSecret(a: string, b: string): boolean {
+  const x = Buffer.from(a)
+  const y = Buffer.from(b)
+  return x.length === y.length && timingSafeEqual(x, y)
+}
+
+function readBody(req: IncomingMessage, max: number): Promise<Buffer | 'too_large'> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = []
+    let size = 0
+    req.on('data', (c: Buffer) => {
+      size += c.length
+      if (size > max) {
+        req.removeAllListeners('data')
+        req.resume()
+        resolve('too_large')
+        return
+      }
+      chunks.push(c)
+    })
+    req.on('end', () => resolve(Buffer.concat(chunks)))
+    req.on('error', reject)
+  })
+}
+
+/** Upstream failure → the status the caller sees. */
+function callerStatus(upstreamStatus: number): number {
+  if (upstreamStatus === 400 || upstreamStatus === 422) return 400
+  if (upstreamStatus === 401 || upstreamStatus === 403) return 502 // the upstream refused OUR key, not the caller's
+  if (upstreamStatus === 404 || upstreamStatus === 413 || upstreamStatus === 429 || upstreamStatus === 504) return upstreamStatus
+  return 502
+}
+
+export function createRouterHandler(opts: RouterOptions) {
+  const timeoutMs = opts.timeoutMs ?? 10 * 60_000
+  const maxBody = opts.maxBodyBytes ?? 20 * 1024 * 1024
+  const log = opts.log ?? (() => {})
+  const fetchImpl = opts.fetch ?? fetch
+
+  async function handleCall(req: IncomingMessage, res: ServerResponse, format: Format, path: string) {
+    const t0 = Date.now()
+    if (opts.authToken) {
+      const token = callerToken(req)
+      if (!token || !sameSecret(token, opts.authToken)) return sendError(res, format, 401, 'Invalid or missing token.')
+    }
+
+    const raw = await readBody(req, maxBody)
+    if (raw === 'too_large') return sendError(res, format, 413, `Request body is larger than ${maxBody} bytes.`)
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(raw.toString('utf8'))
+    } catch {
+      return sendError(res, format, 400, 'The body must be valid JSON.')
+    }
+    if (!isObj(parsed)) return sendError(res, format, 400, 'The body must be a JSON object.')
+
+    let body: Obj = parsed
+    if (format === 'anthropic') {
+      const t = anthropicToOpenAI(parsed)
+      if (!t.ok) return sendError(res, format, 400, t.message)
+      body = t.body
+    } else if (!Array.isArray(body.messages) || body.messages.length === 0) {
+      return sendError(res, format, 400, '`messages` must be a non-empty array.')
+    }
+
+    const abort = new AbortController()
+    const deadline = setTimeout(() => abort.abort(), timeoutMs)
+    res.on('close', () => {
+      if (!res.writableFinished) abort.abort() // the caller left: stop paying for tokens nobody reads
+    })
+
+    const result = await callWithFallback(opts.upstreams, body, {
+      signal: abort.signal,
+      includeUsage: format === 'anthropic',
+      fetch: fetchImpl,
+      onFailure: (u, detail) => log(`upstream ${upstreamName(u)} failed: ${detail}`),
+    })
+    if (!result.ok) {
+      clearTimeout(deadline)
+      const status = callerStatus(result.status)
+      log(`${req.method} ${path} -> ${result.upstream ? upstreamName(result.upstream) : '-'} ${status} ${Date.now() - t0}ms`)
+      return sendError(res, format, status, result.message)
+    }
+
+    const publicModel = typeof parsed.model === 'string' && parsed.model !== '' ? parsed.model : (result.upstream.model ?? 'unknown')
+    const stream = body.stream === true
+    try {
+      if (!stream) {
+        const json = (await result.response.json().catch(() => null)) as unknown
+        if (!isObj(json)) return sendError(res, format, 502, 'The upstream sent an unreadable answer.')
+        return sendJson(res, 200, format === 'anthropic' ? openAIToAnthropic(json, publicModel) : json)
+      }
+
+      res.writeHead(200, {
+        'content-type': 'text/event-stream; charset=utf-8',
+        'cache-control': 'no-cache, no-transform',
+        connection: 'keep-alive',
+        'x-accel-buffering': 'no',
+      })
+      const write = (text: string) => {
+        if (text && !res.writableEnded && !res.destroyed) res.write(text)
+      }
+      const translator = format === 'anthropic' ? createAnthropicStream({ publicModel }) : null
+      const decoder = new TextDecoder()
+      let failed = false
+      try {
+        const reader = result.response.body?.getReader()
+        if (reader) {
+          for (;;) {
+            const { done, value } = await reader.read()
+            if (done) break
+            const text = decoder.decode(value, { stream: true })
+            write(translator ? translator.push(text) : text)
+          }
+        }
+        const rest = decoder.decode()
+        write(translator ? translator.push(rest) + translator.flush() : rest)
+      } catch {
+        failed = true
+      } finally {
+        if (translator) write(translator.end(failed))
+        if (!res.writableEnded) res.end()
+      }
+    } finally {
+      clearTimeout(deadline)
+      log(`${req.method} ${path} -> ${upstreamName(result.upstream)} ${res.statusCode} ${Date.now() - t0}ms`)
+    }
+  }
+
+  function listModels(res: ServerResponse) {
+    const ids = [...new Set(opts.upstreams.map((u) => u.model).filter((m): m is string => !!m))]
+    sendJson(res, 200, { object: 'list', data: ids.map((id) => ({ id, object: 'model', created: 0, owned_by: 'voight-router' })) })
+  }
+
+  return async function handler(req: IncomingMessage, res: ServerResponse) {
+    const path = (req.url ?? '/').split('?')[0]
+    const format: Format = path.startsWith('/v1/messages') ? 'anthropic' : 'openai'
+    try {
+      if (req.method === 'GET' && path === '/health') return sendJson(res, 200, { status: 'ok', service: 'voight-router', version: VERSION })
+      if (req.method === 'GET' && path === '/v1/models') return listModels(res)
+      if (req.method === 'POST' && path === '/v1/chat/completions') return await handleCall(req, res, 'openai', path)
+      if (req.method === 'POST' && path === '/v1/messages') return await handleCall(req, res, 'anthropic', path)
+      if (req.method === 'GET' && path === '/') return sendJson(res, 200, { service: 'voight-router', version: VERSION, docs: 'https://github.com/Voightxyz/router' })
+      return sendError(res, format, 404, `No route for ${req.method} ${path}.`)
+    } catch (err) {
+      log(`error on ${req.method} ${path}: ${(err as Error).message}`)
+      if (!res.headersSent) sendError(res, format, 500, 'Internal error.')
+      else if (!res.writableEnded) res.end()
+    }
+  }
+}
+
+/** Starts the gateway. Resolves once it is listening. */
+export function startRouter(opts: RouterOptions & { port?: number; host?: string }): Promise<http.Server> {
+  const server = http.createServer(createRouterHandler(opts))
+  return new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(opts.port ?? 4000, opts.host ?? '127.0.0.1', () => resolve(server))
+  })
+}

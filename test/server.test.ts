@@ -1,0 +1,144 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import type { AddressInfo } from 'node:net'
+import type { Server } from 'node:http'
+import { startRouter, type RouterOptions } from '../src/server.js'
+import { callWithFallback, isRetryableStatus, upstreamBody } from '../src/upstream.js'
+
+type Obj = Record<string, unknown>
+type Call = { url: string; body: Obj; auth: string | null }
+
+/** A router on a random local port whose upstreams are a fake fetch. */
+async function withRouter(answer: (call: Call, n: number) => Response | Promise<Response>, over: Partial<RouterOptions> = {}) {
+  const calls: Call[] = []
+  const fake = (async (url: string, init: RequestInit) => {
+    const headers = init.headers as Record<string, string>
+    const call = { url, body: JSON.parse(String(init.body)) as Obj, auth: headers.authorization ?? null }
+    calls.push(call)
+    return answer(call, calls.length)
+  }) as unknown as typeof fetch
+  const server: Server = await startRouter({
+    upstreams: [
+      { baseUrl: 'https://one.example/v1', apiKey: 'k1', model: 'model-one' },
+      { baseUrl: 'https://two.example/v1/', model: 'model-two' },
+    ],
+    fetch: fake,
+    port: 0,
+    ...over,
+  })
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  return { base, calls, close: () => new Promise<void>((r) => server.close(() => r())) }
+}
+
+const post = (url: string, body: unknown, headers: Record<string, string> = {}) =>
+  fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) })
+
+const sseOf = (...objs: unknown[]) => objs.map((o) => (o === '[DONE]' ? 'data: [DONE]\n\n' : `data: ${JSON.stringify(o)}\n\n`)).join('')
+const completion = (content: string) => Response.json({ id: 'c', choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }], usage: { prompt_tokens: 7, completion_tokens: 2 } })
+
+test('Anthropic request in, OpenAI to the upstream with its model and key, Anthropic message out', async () => {
+  const r = await withRouter(() => completion('OK'))
+  const res = await post(`${r.base}/v1/messages`, { model: 'my-model', max_tokens: 100, system: 'Be brief.', messages: [{ role: 'user', content: 'Say OK' }] })
+  assert.equal(res.status, 200)
+  const msg = (await res.json()) as Obj
+  assert.equal(msg.type, 'message')
+  assert.equal(msg.model, 'my-model')
+  assert.deepEqual(msg.content, [{ type: 'text', text: 'OK' }])
+  assert.deepEqual(msg.usage, { input_tokens: 7, output_tokens: 2 })
+  assert.equal(r.calls[0].url, 'https://one.example/v1/chat/completions')
+  assert.equal(r.calls[0].auth, 'Bearer k1')
+  assert.equal(r.calls[0].body.model, 'model-one')
+  assert.deepEqual(r.calls[0].body.messages, [
+    { role: 'system', content: 'Be brief.' },
+    { role: 'user', content: 'Say OK' },
+  ])
+  await r.close()
+})
+
+test('Anthropic streaming: translated events, usage requested from the upstream', async () => {
+  const r = await withRouter(
+    () =>
+      new Response(
+        sseOf(
+          { choices: [{ index: 0, delta: { content: 'O' }, finish_reason: null }] },
+          { choices: [{ index: 0, delta: { content: 'K' }, finish_reason: 'stop' }] },
+          { choices: [], usage: { prompt_tokens: 9, completion_tokens: 2 } },
+          '[DONE]',
+        ),
+        { headers: { 'content-type': 'text/event-stream' } },
+      ),
+  )
+  const res = await post(`${r.base}/v1/messages?beta=true`, { model: 'm', max_tokens: 50, stream: true, messages: [{ role: 'user', content: 'hi' }] })
+  assert.equal(res.status, 200)
+  const text = await res.text()
+  const names = [...text.matchAll(/^event: (.+)$/gm)].map((m) => m[1])
+  assert.deepEqual(names, ['message_start', 'content_block_start', 'content_block_delta', 'content_block_delta', 'content_block_stop', 'message_delta', 'message_stop'])
+  assert.match(text, /"output_tokens":2/)
+  assert.deepEqual(r.calls[0].body.stream_options, { include_usage: true })
+  await r.close()
+})
+
+test('OpenAI requests pass through, streaming untouched', async () => {
+  const stream = sseOf({ choices: [{ index: 0, delta: { content: 'hey' }, finish_reason: 'stop' }] }, '[DONE]')
+  const r = await withRouter((call) => (call.body.stream ? new Response(stream, { headers: { 'content-type': 'text/event-stream' } }) : completion('hello')))
+  let res = await post(`${r.base}/v1/chat/completions`, { model: 'x', messages: [{ role: 'user', content: 'hi' }] })
+  assert.equal(((await res.json()) as { choices: Array<{ message: { content: string } }> }).choices[0].message.content, 'hello')
+  res = await post(`${r.base}/v1/chat/completions`, { model: 'x', stream: true, messages: [{ role: 'user', content: 'hi' }] })
+  assert.equal(await res.text(), stream)
+  assert.equal('stream_options' in r.calls[1].body, false)
+  await r.close()
+})
+
+test('falls back to the next upstream on a retryable failure, not on a 400', async () => {
+  let r = await withRouter((_c, n) => (n === 1 ? new Response('busy', { status: 503 }) : completion('from two')))
+  let res = await post(`${r.base}/v1/chat/completions`, { model: 'x', messages: [{ role: 'user', content: 'hi' }] })
+  assert.equal(res.status, 200)
+  assert.equal(r.calls.length, 2)
+  assert.equal(r.calls[1].url, 'https://two.example/v1/chat/completions')
+  assert.equal(r.calls[1].auth, null)
+  assert.equal(r.calls[1].body.model, 'model-two')
+  await r.close()
+
+  r = await withRouter(() => Response.json({ error: { message: 'bad tools' } }, { status: 400 }))
+  res = await post(`${r.base}/v1/messages`, { model: 'x', max_tokens: 5, messages: [{ role: 'user', content: 'hi' }] })
+  assert.equal(res.status, 400)
+  assert.deepEqual(await res.json(), { type: 'error', error: { type: 'invalid_request_error', message: 'bad tools' } })
+  assert.equal(r.calls.length, 1)
+  await r.close()
+
+  // An upstream refusing the router's own key is not the caller's auth problem.
+  r = await withRouter(() => new Response('nope', { status: 401 }))
+  res = await post(`${r.base}/v1/chat/completions`, { model: 'x', messages: [{ role: 'user', content: 'hi' }] })
+  assert.equal(res.status, 502)
+  await r.close()
+})
+
+test('auth token, bad bodies and unknown routes are refused in the caller format', async () => {
+  const r = await withRouter(() => completion('OK'), { authToken: 's3cret' })
+  let res = await post(`${r.base}/v1/messages`, { model: 'x', max_tokens: 5, messages: [{ role: 'user', content: 'hi' }] })
+  assert.equal(res.status, 401)
+  assert.equal(((await res.json()) as { type: string }).type, 'error')
+  res = await post(`${r.base}/v1/messages`, { model: 'x', max_tokens: 5, messages: [{ role: 'user', content: 'hi' }] }, { 'x-api-key': 's3cret' })
+  assert.equal(res.status, 200)
+  res = await post(`${r.base}/v1/chat/completions`, { model: 'x', messages: [{ role: 'user', content: 'hi' }] }, { authorization: 'Bearer s3cret' })
+  assert.equal(res.status, 200)
+  res = await post(`${r.base}/v1/chat/completions`, { model: 'x', messages: [] }, { authorization: 'Bearer s3cret' })
+  assert.equal(res.status, 400)
+  res = await fetch(`${r.base}/v1/chat/completions`, { method: 'POST', headers: { authorization: 'Bearer s3cret' }, body: '{not json' })
+  assert.equal(res.status, 400)
+  res = await fetch(`${r.base}/v1/nope`)
+  assert.equal(res.status, 404)
+  assert.equal((await fetch(`${r.base}/health`)).status, 200)
+  const models = (await (await fetch(`${r.base}/v1/models`)).json()) as { data: Array<{ id: string }> }
+  assert.deepEqual(models.data.map((m) => m.id), ['model-one', 'model-two'])
+  assert.equal(r.calls.length, 2)
+  await r.close()
+})
+
+test('upstream helpers', async () => {
+  assert.deepEqual(upstreamBody({ model: 'a', stream: true }, { baseUrl: 'x', model: 'b' }, true), { model: 'b', stream: true, stream_options: { include_usage: true } })
+  assert.deepEqual(upstreamBody({ model: 'a' }, { baseUrl: 'x' }, true), { model: 'a' })
+  assert.deepEqual([400, 401, 404, 408, 409, 429, 500, 503].map(isRetryableStatus), [false, false, true, true, true, true, true, true])
+  const none = await callWithFallback([], {}, { signal: new AbortController().signal, includeUsage: false })
+  assert.equal(none.ok, false)
+})

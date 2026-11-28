@@ -1,0 +1,28 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { parseArgs, UsageError } from '../src/cli.js'
+
+test('upstream groups, keys from env only, fallback order kept', () => {
+  const cfg = parseArgs(
+    ['--upstream', 'https://a.example/v1', '--api-key-env', 'KEY_A', '--model', 'm-a', '--upstream', 'http://127.0.0.1:8000/v1', '--port', '5000'],
+    { KEY_A: 'secret-a' },
+  )
+  assert.notEqual(typeof cfg, 'string')
+  if (typeof cfg === 'string') return
+  assert.deepEqual(cfg.upstreams, [{ baseUrl: 'https://a.example/v1', apiKey: 'secret-a', model: 'm-a' }, { baseUrl: 'http://127.0.0.1:8000/v1' }])
+  assert.equal(cfg.port, 5000)
+  assert.equal(cfg.host, '127.0.0.1')
+})
+
+test('single upstream from the environment', () => {
+  const cfg = parseArgs([], { VOIGHT_ROUTER_UPSTREAM: 'https://a.example/v1', VOIGHT_ROUTER_API_KEY: 'k', VOIGHT_ROUTER_MODEL: 'm' })
+  assert.deepEqual(typeof cfg === 'string' ? null : cfg.upstreams, [{ baseUrl: 'https://a.example/v1', apiKey: 'k', model: 'm' }])
+})
+
+test('help, version and usage errors', () => {
+  assert.equal(parseArgs(['--help'], {}), 'help')
+  assert.equal(parseArgs(['-v'], {}), 'version')
+  for (const argv of [[], ['--model', 'm'], ['--upstream', 'not a url'], ['--upstream', 'https://a/v1', '--api-key-env', 'MISSING'], ['--port', 'x'], ['--what']]) {
+    assert.throws(() => parseArgs(argv, {}), UsageError, JSON.stringify(argv))
+  }
+})

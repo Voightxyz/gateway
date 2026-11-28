@@ -1,0 +1,58 @@
+{
+  "name": "@voightxyz/router",
+  "version": "0.1.0",
+  "description": "Open-source LLM router and gateway. Use Claude Code, or any OpenAI or Anthropic client, with any OpenAI-compatible model: format translation, streaming, tool calls and fallback.",
+  "keywords": [
+    "llm",
+    "router",
+    "gateway",
+    "claude-code",
+    "anthropic",
+    "openai",
+    "proxy",
+    "tool-calls",
+    "streaming",
+    "fallback"
+  ],
+  "homepage": "https://voight.xyz/router",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Voightxyz/router.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Voightxyz/router/issues"
+  },
+  "license": "Apache-2.0",
+  "author": "Voight (https://voight.xyz)",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "voight-router": "dist/bin.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.9.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3"
+  }
+}
