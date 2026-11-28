@@ -1,6 +1,6 @@
 {
   "name": "@voightxyz/router",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Open-source LLM router and gateway. Use Claude Code, Codex CLI, or any OpenAI or Anthropic client with any OpenAI-compatible model: format translation, streaming, tool calls and fallback.",
   "keywords": [
     "llm",
