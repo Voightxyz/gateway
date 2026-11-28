@@ -1,7 +1,9 @@
 import http, { type IncomingMessage, type ServerResponse } from 'node:http'
 import { timingSafeEqual } from 'node:crypto'
 import { anthropicError, anthropicToOpenAI, createAnthropicStream, openAIToAnthropic } from './anthropic.js'
-import { callWithFallback, upstreamName, type Upstream } from './upstream.js'
+import { applyProviderPreferences, splitOpenRouterRequest, stripReasoning, type OpenRouterExtras } from './openrouter.js'
+import { createSseRewriter } from './sse.js'
+import { callWithFallback, isRetryableStatus, upstreamName, type FallbackResult, type Upstream } from './upstream.js'
 import { VERSION } from './version.js'
 
 /**
@@ -120,13 +122,23 @@ export function createRouterHandler(opts: RouterOptions) {
     if (!isObj(parsed)) return sendError(res, format, 400, 'The body must be a JSON object.')
 
     let body: Obj = parsed
+    let extras: OpenRouterExtras | null = null
     if (format === 'anthropic') {
       const t = anthropicToOpenAI(parsed)
       if (!t.ok) return sendError(res, format, 400, t.message)
       body = t.body
-    } else if (!Array.isArray(body.messages) || body.messages.length === 0) {
-      return sendError(res, format, 400, '`messages` must be a non-empty array.')
+    } else {
+      // OpenAI requests may carry OpenRouter extras; upstreams never see them.
+      const split = splitOpenRouterRequest(parsed)
+      body = split.body
+      extras = split.extras
+      if (!Array.isArray(body.messages) || body.messages.length === 0) return sendError(res, format, 400, '`messages` must be a non-empty array.')
     }
+
+    const upstreams = applyProviderPreferences(opts.upstreams, extras?.provider ?? null, upstreamName)
+    if (upstreams.length === 0) return sendError(res, format, 400, 'No configured upstream matches the provider preferences.')
+    // Fallback models only make sense when the upstreams do not force their own model.
+    const candidates = extras && extras.models.length > 1 && upstreams.some((u) => !u.model) ? extras.models : [body.model]
 
     const abort = new AbortController()
     const deadline = setTimeout(() => abort.abort(), timeoutMs)
@@ -134,12 +146,16 @@ export function createRouterHandler(opts: RouterOptions) {
       if (!res.writableFinished) abort.abort() // the caller left: stop paying for tokens nobody reads
     })
 
-    const result = await callWithFallback(opts.upstreams, body, {
-      signal: abort.signal,
-      includeUsage: format === 'anthropic',
-      fetch: fetchImpl,
-      onFailure: (u, detail) => log(`upstream ${upstreamName(u)} failed: ${detail}`),
-    })
+    let result: FallbackResult = { ok: false, status: 502, message: 'No upstream is configured.', upstream: null }
+    for (const model of candidates) {
+      result = await callWithFallback(upstreams, { ...body, model }, {
+        signal: abort.signal,
+        includeUsage: format === 'anthropic' || extras?.includeUsage === true,
+        fetch: fetchImpl,
+        onFailure: (u, detail) => log(`upstream ${upstreamName(u)} failed for ${String(model)}: ${detail}`),
+      })
+      if (result.ok || !isRetryableStatus(result.status) || abort.signal.aborted) break
+    }
     if (!result.ok) {
       clearTimeout(deadline)
       const status = callerStatus(result.status)
@@ -153,7 +169,8 @@ export function createRouterHandler(opts: RouterOptions) {
       if (!stream) {
         const json = (await result.response.json().catch(() => null)) as unknown
         if (!isObj(json)) return sendError(res, format, 502, 'The upstream sent an unreadable answer.')
-        return sendJson(res, 200, format === 'anthropic' ? openAIToAnthropic(json, publicModel) : json)
+        if (format === 'anthropic') return sendJson(res, 200, openAIToAnthropic(json, publicModel))
+        return sendJson(res, 200, extras?.excludeReasoning ? stripReasoning(json) : json)
       }
 
       res.writeHead(200, {
@@ -166,6 +183,9 @@ export function createRouterHandler(opts: RouterOptions) {
         if (text && !res.writableEnded && !res.destroyed) res.write(text)
       }
       const translator = format === 'anthropic' ? createAnthropicStream({ publicModel }) : null
+      // OpenAI streams pass through untouched unless reasoning must be hidden.
+      const rewriter = !translator && extras?.excludeReasoning ? createSseRewriter({ callerWantsUsage: true, stripReasoning: true }) : null
+      const pipe = translator ?? rewriter
       const decoder = new TextDecoder()
       let failed = false
       try {
@@ -175,11 +195,11 @@ export function createRouterHandler(opts: RouterOptions) {
             const { done, value } = await reader.read()
             if (done) break
             const text = decoder.decode(value, { stream: true })
-            write(translator ? translator.push(text) : text)
+            write(pipe ? pipe.push(text) : text)
           }
         }
         const rest = decoder.decode()
-        write(translator ? translator.push(rest) + translator.flush() : rest)
+        write(pipe ? pipe.push(rest) + pipe.flush() : rest)
       } catch {
         failed = true
       } finally {
@@ -198,7 +218,9 @@ export function createRouterHandler(opts: RouterOptions) {
   }
 
   return async function handler(req: IncomingMessage, res: ServerResponse) {
-    const path = (req.url ?? '/').split('?')[0]
+    const rawPath = (req.url ?? '/').split('?')[0]
+    // OpenRouter clients use `/api/v1/...`.
+    const path = rawPath.startsWith('/api/v1/') ? rawPath.slice(4) : rawPath
     const format: Format = path.startsWith('/v1/messages') ? 'anthropic' : 'openai'
     try {
       if (req.method === 'GET' && path === '/health') return sendJson(res, 200, { status: 'ok', service: 'voight-router', version: VERSION })

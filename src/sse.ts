@@ -46,7 +46,22 @@ const deltaBytes = (delta: unknown): number => {
   return n
 }
 
-export function createSseRewriter(opts: { publicModel?: string; callerWantsUsage: boolean }): SseRewriter {
+export type SseRewriterOptions = {
+  /** Replaces `model` in every chunk. */
+  publicModel?: string
+  /** Keep the usage block in the output (else it is read, then removed). */
+  callerWantsUsage: boolean
+  /** Remove reasoning deltas from the output (they are still counted). */
+  stripReasoning?: boolean
+  /** Replaces `id` in every chunk. */
+  publicId?: string
+  /** Extra fields merged into the forwarded usage block, e.g. `{ cost }`. */
+  usageExtras?: (usage: Usage) => Record<string, unknown>
+}
+
+const REASONING_KEYS = ['reasoning', 'reasoning_content', 'reasoning_details']
+
+export function createSseRewriter(opts: SseRewriterOptions): SseRewriter {
   const stats: StreamStats = { usage: null, generatedBytes: 0, done: false, sawOutput: false }
   let buffer = ''
 
@@ -80,9 +95,27 @@ export function createSseRewriter(opts: { publicModel?: string; callerWantsUsage
       }
     }
 
+    if (opts.stripReasoning && choices && choices.length > 0) {
+      let empty = true
+      for (const c of choices) {
+        const d = c?.delta
+        if (d && typeof d === 'object') {
+          for (const k of REASONING_KEYS) delete (d as Record<string, unknown>)[k]
+          if (Object.keys(d as object).length > 0) empty = false
+        }
+        if (c?.finish_reason !== null && c?.finish_reason !== undefined) empty = false
+      }
+      // A chunk that only carried reasoning has nothing left to say.
+      if (empty && !('usage' in obj)) return ''
+    }
+
     if (!opts.callerWantsUsage && choices && choices.length === 0 && 'usage' in obj) return ''
     if (!opts.callerWantsUsage && 'usage' in obj) delete obj.usage
+    if (opts.callerWantsUsage && usage && opts.usageExtras && obj.usage && typeof obj.usage === 'object') {
+      Object.assign(obj.usage as Record<string, unknown>, opts.usageExtras(usage))
+    }
     if (opts.publicModel !== undefined && 'model' in obj) obj.model = opts.publicModel
+    if (opts.publicId !== undefined && 'id' in obj) obj.id = opts.publicId
     return `data: ${JSON.stringify(obj)}\n`
   }
 

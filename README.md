@@ -6,6 +6,7 @@
 Open-source LLM router and gateway. Use **Claude Code**, or any OpenAI or Anthropic client, with **any OpenAI-compatible model**: hosted providers, or your own vLLM, llama.cpp, Ollama or LM Studio.
 
 - **Format translation, both ways.** Anthropic Messages in, OpenAI Chat Completions to the model, Anthropic out. Streaming, tool calls, images and tool errors included.
+- **OpenRouter compatible.** Fallback models, provider preferences, usage and reasoning options, and the `/api/v1` paths, so OpenRouter code switches by changing the base URL.
 - **Fallback.** List several upstreams; if one fails before answering, the next one takes the call. Answers are never spliced across upstreams.
 - **One command, or a library.** Run it with `npx`, or import the translation functions into your own gateway.
 - **Small.** Zero runtime dependencies, Node 20+, about 28 kB.
@@ -56,6 +57,7 @@ The next upstream is tried when the current one is unreachable or answers 404, 4
 | `--upstream <url>` | | Base URL of an OpenAI-compatible API (repeat for fallback) |
 | `--api-key-env <NAME>` | | Environment variable with the key for the upstream before it |
 | `--model <id>` | client's model | Model id sent to the upstream before it |
+| `--name <label>` | upstream host | Name of the upstream before it, for logs and provider preferences |
 | `--port <n>` | `4000` | |
 | `--host <addr>` | `127.0.0.1` | |
 | `--auth-token-env <NAME>` | | Require clients to send this token (`x-api-key` or `Authorization: Bearer`) |
@@ -68,9 +70,25 @@ A single upstream can also come from `VOIGHT_ROUTER_UPSTREAM`, `VOIGHT_ROUTER_AP
 | Route | Format |
 |---|---|
 | `POST /v1/messages` | Anthropic Messages (Claude Code, Anthropic SDKs), translated |
-| `POST /v1/chat/completions` | OpenAI Chat Completions, passed through |
+| `POST /v1/chat/completions` | OpenAI Chat Completions, with the OpenRouter extras below |
 | `GET /v1/models` | The configured models |
 | `GET /health` | |
+
+Every `/v1/...` route also answers on `/api/v1/...`, the path OpenRouter clients use.
+
+## OpenRouter request shape
+
+Code written for OpenRouter works by changing only the base URL (`http://127.0.0.1:4000/api/v1`) and the key. The extras are taken out of the body, so upstreams only ever receive plain OpenAI requests:
+
+| Field | What the router does |
+|---|---|
+| `models: [...]` | Fallback models, tried in order after `model` when one fails before answering (when the upstreams do not force a model with `--model`) |
+| `provider.order`, `only`, `ignore`, `allow_fallbacks` | Applied to your upstreams, matched by `--name` |
+| `usage: { include: true }` | Usage in the answer, streams included |
+| `reasoning: { effort }` | Sent as OpenAI `reasoning_effort` |
+| `reasoning: { exclude: true }` | Reasoning removed from the answer |
+| `route`, `transforms`, `plugins` | Dropped |
+| `provider.max_price`, `data_collection`, `zdr` | Accepted, not enforced: the open gateway knows nothing about your upstreams' prices or data policies |
 
 ## What gets translated
 
@@ -132,7 +150,6 @@ http.createServer(createRouterHandler({ upstreams: [{ baseUrl: 'https://api.exam
 
 ## Roadmap
 
-- The OpenRouter request shape (routing preferences, cost in the response).
 - The OpenAI Responses API, for Codex CLI.
 - Repair of malformed JSON and tool calls.
 - Prompt caching.

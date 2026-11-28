@@ -4,12 +4,12 @@ import { parseArgs, UsageError } from '../src/cli.js'
 
 test('upstream groups, keys from env only, fallback order kept', () => {
   const cfg = parseArgs(
-    ['--upstream', 'https://a.example/v1', '--api-key-env', 'KEY_A', '--model', 'm-a', '--upstream', 'http://127.0.0.1:8000/v1', '--port', '5000'],
+    ['--upstream', 'https://a.example/v1', '--api-key-env', 'KEY_A', '--model', 'm-a', '--name', 'Cloud', '--upstream', 'http://127.0.0.1:8000/v1', '--port', '5000'],
     { KEY_A: 'secret-a' },
   )
   assert.notEqual(typeof cfg, 'string')
   if (typeof cfg === 'string') return
-  assert.deepEqual(cfg.upstreams, [{ baseUrl: 'https://a.example/v1', apiKey: 'secret-a', model: 'm-a' }, { baseUrl: 'http://127.0.0.1:8000/v1' }])
+  assert.deepEqual(cfg.upstreams, [{ baseUrl: 'https://a.example/v1', apiKey: 'secret-a', model: 'm-a', name: 'Cloud' }, { baseUrl: 'http://127.0.0.1:8000/v1' }])
   assert.equal(cfg.port, 5000)
   assert.equal(cfg.host, '127.0.0.1')
 })

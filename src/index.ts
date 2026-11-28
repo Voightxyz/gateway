@@ -10,7 +10,15 @@ export {
   type AnthropicStream,
   type TranslatedRequest,
 } from './anthropic.js'
-export { createSseRewriter, completionBytes, type SseRewriter, type StreamStats } from './sse.js'
+export { createSseRewriter, completionBytes, type SseRewriter, type SseRewriterOptions, type StreamStats } from './sse.js'
+export {
+  appFromHeaders,
+  applyProviderPreferences,
+  splitOpenRouterRequest,
+  stripReasoning,
+  type OpenRouterExtras,
+  type ProviderPreferences,
+} from './openrouter.js'
 export { readUsage, type Usage } from './usage.js'
 export {
   callUpstream,

@@ -135,6 +135,47 @@ test('auth token, bad bodies and unknown routes are refused in the caller format
   await r.close()
 })
 
+test('OpenRouter shape: /api/v1 path, fallback models, provider order, usage and hidden reasoning', async () => {
+  // Upstreams without a forced model, so fallback models apply.
+  const upstreams = [
+    { baseUrl: 'https://one.example/v1', name: 'One' },
+    { baseUrl: 'https://two.example/v1', name: 'Two' },
+  ]
+  const r = await withRouter(
+    (call) =>
+      call.body.model === 'busy/model'
+        ? new Response('overloaded', { status: 503 })
+        : Response.json({ id: 'c', model: call.body.model, choices: [{ message: { content: 'ok', reasoning_content: 'hidden' }, finish_reason: 'stop' }], usage: { prompt_tokens: 3, completion_tokens: 1 } }),
+    { upstreams },
+  )
+  const res = await post(`${r.base}/api/v1/chat/completions`, {
+    model: 'busy/model',
+    models: ['good/model'],
+    provider: { order: ['two'] },
+    reasoning: { exclude: true },
+    usage: { include: true },
+    messages: [{ role: 'user', content: 'hi' }],
+  })
+  assert.equal(res.status, 200)
+  const json = (await res.json()) as { model: string; choices: Array<{ message: Obj }> }
+  assert.equal(json.model, 'good/model')
+  assert.deepEqual(json.choices[0].message, { content: 'ok' })
+  // busy/model tried on Two then One (order), then good/model on Two.
+  assert.deepEqual(r.calls.map((c) => `${new URL(c.url).host}:${String(c.body.model)}`), ['two.example:busy/model', 'one.example:busy/model', 'two.example:good/model'])
+  for (const c of r.calls) for (const k of ['models', 'provider', 'reasoning', 'usage']) assert.equal(k in c.body, false, k)
+  await r.close()
+
+  // Streaming with usage.include asks the upstream for the usage block.
+  const r2 = await withRouter(() => new Response(sseOf({ choices: [{ index: 0, delta: { content: 'x' }, finish_reason: 'stop' }] }, '[DONE]')), { upstreams })
+  await (await post(`${r2.base}/v1/chat/completions`, { model: 'm', stream: true, usage: { include: true }, messages: [{ role: 'user', content: 'hi' }] })).text()
+  assert.deepEqual(r2.calls[0].body.stream_options, { include_usage: true })
+  // Preferences that match nothing are refused before any call.
+  const none = await post(`${r2.base}/v1/chat/completions`, { model: 'm', provider: { only: ['nobody'] }, messages: [{ role: 'user', content: 'hi' }] })
+  assert.equal(none.status, 400)
+  assert.equal(r2.calls.length, 1)
+  await r2.close()
+})
+
 test('upstream helpers', async () => {
   assert.deepEqual(upstreamBody({ model: 'a', stream: true }, { baseUrl: 'x', model: 'b' }, true), { model: 'b', stream: true, stream_options: { include_usage: true } })
   assert.deepEqual(upstreamBody({ model: 'a' }, { baseUrl: 'x' }, true), { model: 'a' })

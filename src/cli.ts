@@ -12,6 +12,7 @@ Upstreams (repeat the group for fallback, in order):
   --upstream <url>         Base URL of an OpenAI-compatible API, e.g. https://api.example.com/v1
   --api-key-env <NAME>     Environment variable holding that upstream's API key
   --model <id>             Model id to send to that upstream, whatever the client asks for
+  --name <label>           Name of that upstream, for logs and OpenRouter provider preferences
 
 Options:
   --port <n>               Port to listen on (default 4000)
@@ -76,6 +77,9 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv): CliConfig | '
       }
       case '--model':
         current(a).model = value(i++, a)
+        break
+      case '--name':
+        current(a).name = value(i++, a)
         break
       case '--port':
         port = Number(value(i++, a))
