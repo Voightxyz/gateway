@@ -1,9 +1,16 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Voightxyz/router/main/docs/assets/voight-router.png" alt="Voight Router: Claude Code, Codex and ten more coding agents on any OpenAI-compatible model" width="100%">
+</p>
+
 # Voight Router
 
 [![CI](https://github.com/Voightxyz/router/actions/workflows/ci.yml/badge.svg)](https://github.com/Voightxyz/router/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@voightxyz/router)](https://www.npmjs.com/package/@voightxyz/router)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-Open-source LLM router and gateway. Use **Claude Code**, **Codex CLI**, or any OpenAI or Anthropic client, with **any OpenAI-compatible model**: hosted providers, or your own vLLM, llama.cpp, Ollama or LM Studio.
+**[Guides](docs/guides/README.md)** · **[npm](https://www.npmjs.com/package/@voightxyz/router)** · **[Hosted version](https://voight.xyz/router)** · **[Changelog](CHANGELOG.md)**
+
+Open-source LLM router and gateway. Use **Claude Code**, **Codex CLI** and ten more coding agents, or any OpenAI or Anthropic client, with **any OpenAI-compatible model**: hosted providers, or your own vLLM, llama.cpp, Ollama or LM Studio.
 
 - **Format translation, both ways.** Anthropic Messages or the OpenAI Responses API in, OpenAI Chat Completions to the model, the caller's format out. Streaming, tool calls, images and tool errors included.
 - **OpenRouter compatible.** Fallback models, provider preferences, usage and reasoning options, and the `/api/v1` paths, so OpenRouter code switches by changing the base URL.
@@ -12,7 +19,28 @@ Open-source LLM router and gateway. Use **Claude Code**, **Codex CLI**, or any O
 - **Small.** Zero runtime dependencies, Node 20+, about 50 kB packed.
 - **Nothing stored.** Prompts and answers only pass through memory. Logs hold method, path, upstream, status and time.
 
-## Quick start: Claude Code with any model
+## Works with
+
+Each agent below was run end to end through the router: editing files, running commands and fixing code until its tests passed. Every guide names the version it was tested with.
+
+| Agent | Format it speaks | Guide |
+|---|---|---|
+| Claude Code | Anthropic Messages, translated | [claude-code.md](docs/guides/claude-code.md) |
+| Codex CLI | OpenAI Responses, translated | [codex.md](docs/guides/codex.md) |
+| OpenCode | OpenAI Chat Completions | [opencode.md](docs/guides/opencode.md) |
+| Pi | OpenAI Chat Completions | [pi.md](docs/guides/pi.md) |
+| Oh My Pi | OpenAI Chat Completions | [oh-my-pi.md](docs/guides/oh-my-pi.md) |
+| Crush | OpenAI Chat Completions | [crush.md](docs/guides/crush.md) |
+| Cline | OpenAI Chat Completions | [cline.md](docs/guides/cline.md) |
+| Roo Code | OpenAI Chat Completions | [roo-code.md](docs/guides/roo-code.md) |
+| Kilo Code | OpenAI Chat Completions | [kilo-code.md](docs/guides/kilo-code.md) |
+| Continue | OpenAI Chat Completions | [continue.md](docs/guides/continue.md) |
+| Aider | OpenAI Chat Completions | [aider.md](docs/guides/aider.md) |
+| Goose | OpenAI Chat Completions | [goose.md](docs/guides/goose.md) |
+
+Any other OpenAI or Anthropic client works the same way: point its base URL at the router.
+
+## Quick start
 
 Start the router in front of your provider. Keys are read from environment variables, never from arguments.
 
@@ -24,13 +52,13 @@ npx @voightxyz/router \
   --model your-model-id
 ```
 
-Point Claude Code at it:
+Then point your agent at `http://127.0.0.1:4000`. For example, Claude Code:
 
 ```bash
 ANTHROPIC_BASE_URL=http://127.0.0.1:4000 ANTHROPIC_AUTH_TOKEN=local ANTHROPIC_MODEL=your-model-id claude
 ```
 
-With `--model` set, every request goes to that model, including the background calls Claude Code makes with its own model names.
+With `--model` set, every request goes to that model, including the background calls Claude Code makes with its own model names. For Codex CLI and the other agents, follow their [guide](#works-with).
 
 A local model works the same way, for example Ollama:
 
@@ -38,24 +66,7 @@ A local model works the same way, for example Ollama:
 npx @voightxyz/router --upstream http://127.0.0.1:11434/v1 --model qwen3:32b
 ```
 
-## Codex CLI with any model
-
-Start the router as above, then add a provider to `~/.codex/config.toml`:
-
-```toml
-model = "your-model-id"
-model_provider = "voight-router"
-model_context_window = 131072  # your model's context window
-
-[model_providers.voight-router]
-name = "Voight Router"
-base_url = "http://127.0.0.1:4000/v1"
-wire_api = "responses"
-```
-
-Then run `codex` as usual. Codex speaks only the OpenAI Responses API; the router translates it for the model and back. If the router runs with `--auth-token-env`, add `env_key = "NAME"` to the provider, with the token in that variable.
-
-Codex warns that it has no metadata for the model. Setting `model_context_window` tells it when to compact the conversation.
+## Configuration
 
 ### Fallback
 
@@ -84,10 +95,6 @@ The next upstream is tried when the current one is unreachable or answers 404, 4
 
 A single upstream can also come from `VOIGHT_ROUTER_UPSTREAM`, `VOIGHT_ROUTER_API_KEY` and `VOIGHT_ROUTER_MODEL`.
 
-## Guides for coding agents
-
-Tested setups, one per agent: [Claude Code](docs/guides/claude-code.md), [Codex CLI](docs/guides/codex.md), [OpenCode](docs/guides/opencode.md), [Pi](docs/guides/pi.md), [Oh My Pi](docs/guides/oh-my-pi.md), [Crush](docs/guides/crush.md), [Cline](docs/guides/cline.md), [Roo Code](docs/guides/roo-code.md), [Kilo Code](docs/guides/kilo-code.md), [Continue](docs/guides/continue.md), [Aider](docs/guides/aider.md) and [Goose](docs/guides/goose.md). Each one was run end to end: editing files, running commands and fixing code until its tests passed. See the [guides index](docs/guides/README.md).
-
 ## Endpoints
 
 | Route | Format |
@@ -114,45 +121,11 @@ Code written for OpenRouter works by changing only the base URL (`http://127.0.0
 | `route`, `transforms`, `plugins` | Dropped |
 | `provider.max_price`, `data_collection`, `zdr` | Accepted, not enforced: the open gateway knows nothing about your upstreams' prices or data policies |
 
-## What gets translated
+## Format translation
 
-### Anthropic Messages
+Anthropic Messages and OpenAI Responses requests are translated to Chat Completions for the model, and the answer goes back in the caller's format, streaming included. Tool calls are sent whole, so their JSON stays valid even when the upstream splits them. A stream that stops mid-answer ends with an error event, never with a fake end.
 
-| Anthropic | OpenAI |
-|---|---|
-| `system` (string or blocks) | First `system` message |
-| Mid-conversation `system` messages | Folded in: open models accept one system message, first |
-| `text` and `image` blocks (base64 or URL) | Text and `image_url` parts |
-| `tool_use` / `tool_result` | `tool_calls` / `tool` messages; images a tool returns follow as a user turn |
-| `tools`, `tool_choice` (`auto`, `any`, `tool`, `none`), `disable_parallel_tool_use` | `tools`, `tool_choice`, `parallel_tool_calls` |
-| `max_tokens`, `stop_sequences`, `temperature`, `top_p` | `max_tokens`, `stop`, `temperature`, `top_p` |
-| `thinking`, `cache_control`, `metadata`, `top_k`, server tools | Dropped |
-
-On the way back:
-
-- Text streams as it arrives.
-- Tool calls are sent whole at the end of the answer, one `tool_use` block each, so their JSON is valid even when the upstream splits or interleaves them.
-- Reasoning from the model is counted in the usage but not shown. While the model only reasons, a `ping` event goes out every 5 seconds so the connection never looks idle.
-- A stream that stops before the answer is finished ends with an Anthropic `error` event, never with a fake end.
-- Errors use the caller's format: Anthropic error types on `/v1/messages`, OpenAI errors on `/v1/chat/completions` and `/v1/responses`.
-
-### OpenAI Responses API
-
-| Responses | Chat Completions |
-|---|---|
-| `instructions`, `developer` and `system` messages | First `system` message (later ones go in as a user turn) |
-| `input` (string or items), `input_text` and `input_image` parts | Messages with text and `image_url` parts |
-| `function_call` / `function_call_output` | `tool_calls` / `tool` messages |
-| `function` tools | `tools` |
-| `custom` (freeform) tools | A function with one `input` string; answered as `custom_tool_call` |
-| Tools inside a `namespace` | Flattened to `namespace__name`; answered with their namespace |
-| `tool_choice`, `parallel_tool_calls`, `max_output_tokens`, `temperature`, `top_p` | `tool_choice`, `parallel_tool_calls`, `max_tokens`, `temperature`, `top_p` |
-| `reasoning.effort`, `text.format` (JSON schema) | `reasoning_effort`, `response_format` |
-| Hosted tools (web search, file search...), `reasoning` items, `include`, `store` | Dropped |
-
-On the way back, the stream carries the events Codex and the OpenAI SDKs read: `response.created`, text deltas, one output item per message or tool call, and `response.completed` with the usage. A cut stream ends in `response.failed`, which Codex retries; an answer stopped by the token limit ends in `response.incomplete`.
-
-The translation layer runs in production in the hosted Voight Router and was tested with real sessions of Claude Code and Codex CLI: writing, editing and reading files, running commands, parallel tool calls and failing tools.
+The field-by-field tables are in [docs/translation.md](docs/translation.md). The translation layer runs in production in the hosted Voight Router and was tested with real sessions of Claude Code and Codex CLI.
 
 ## Use it as a library
 
@@ -186,6 +159,8 @@ http.createServer(createRouterHandler({ upstreams: [{ baseUrl: 'https://api.exam
 - Upstream keys come only from environment variables, so they stay out of shell history.
 - The upstream refusing the router's key is reported as a 502, never as the caller's authentication error.
 
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
 ## Known limits
 
 - PDF and file documents are not supported yet.
@@ -205,12 +180,7 @@ http.createServer(createRouterHandler({ upstreams: [{ baseUrl: 'https://api.exam
 
 ## Contributing
 
-Issues and pull requests are welcome.
-
-```bash
-npm install
-npm test
-```
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the setup, the tests and how to add a tested guide for another agent.
 
 ## License
 
