@@ -4,6 +4,8 @@ export type Usage = {
   completionTokens: number
   /** Subset of completionTokens (OpenAI convention); informational. */
   reasoningTokens?: number
+  /** Subset of promptTokens served from the upstream's prompt cache; informational. */
+  cachedTokens?: number
 }
 
 const nonNegInt = (n: unknown): number => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0)
@@ -17,5 +19,12 @@ export function readUsage(raw: unknown): Usage | null {
   if (prompt === 0 && completion === 0) return null
   const details = u.completion_tokens_details as Record<string, unknown> | undefined
   const reasoning = details ? nonNegInt(details.reasoning_tokens) : 0
-  return { promptTokens: prompt, completionTokens: completion, ...(reasoning > 0 ? { reasoningTokens: reasoning } : {}) }
+  const promptDetails = u.prompt_tokens_details as Record<string, unknown> | undefined
+  const cached = promptDetails ? nonNegInt(promptDetails.cached_tokens) : 0
+  return {
+    promptTokens: prompt,
+    completionTokens: completion,
+    ...(reasoning > 0 ? { reasoningTokens: reasoning } : {}),
+    ...(cached > 0 ? { cachedTokens: cached } : {}),
+  }
 }

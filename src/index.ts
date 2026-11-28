@@ -19,6 +19,17 @@ export {
   type OpenRouterExtras,
   type ProviderPreferences,
 } from './openrouter.js'
+export {
+  createResponsesStream,
+  newResponseId,
+  openAIToResponses,
+  responsesToOpenAI,
+  responsesUsage,
+  type ResponsesContext,
+  type ResponsesStream,
+  type ResponsesTool,
+  type TranslatedResponsesRequest,
+} from './responses.js'
 export { readUsage, type Usage } from './usage.js'
 export {
   callUpstream,

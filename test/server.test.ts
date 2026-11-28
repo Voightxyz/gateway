@@ -183,3 +183,64 @@ test('upstream helpers', async () => {
   const none = await callWithFallback([], {}, { signal: new AbortController().signal, includeUsage: false })
   assert.equal(none.ok, false)
 })
+
+test('Responses request in (Codex CLI), Chat to the upstream, Responses object out', async () => {
+  const r = await withRouter(() => completion('OK'))
+  const res = await post(`${r.base}/v1/responses`, {
+    model: 'my-model',
+    input: [
+      { type: 'message', role: 'developer', content: [{ type: 'input_text', text: 'Be brief.' }] },
+      { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Say OK' }] },
+    ],
+    store: false,
+  })
+  assert.equal(res.status, 200)
+  const body = (await res.json()) as Obj
+  assert.equal(body.object, 'response')
+  assert.equal(body.model, 'my-model')
+  assert.equal(body.status, 'completed')
+  assert.deepEqual((body.output as Obj[])[0].content, [{ type: 'output_text', text: 'OK', annotations: [] }])
+  assert.equal((body.usage as Obj).input_tokens, 7)
+  assert.equal(r.calls[0].url, 'https://one.example/v1/chat/completions')
+  assert.deepEqual(r.calls[0].body.messages, [
+    { role: 'system', content: 'Be brief.' },
+    { role: 'user', content: 'Say OK' },
+  ])
+  assert.deepEqual(r.calls[0].body.stream_options, undefined)
+  await r.close()
+})
+
+test('Responses streaming: usage asked from the upstream, events end with response.completed', async () => {
+  const r = await withRouter(
+    () =>
+      new Response(
+        sseOf(
+          { choices: [{ index: 0, delta: { content: 'OK' }, finish_reason: 'stop' }] },
+          { choices: [], usage: { prompt_tokens: 9, completion_tokens: 1 } },
+          '[DONE]',
+        ),
+        { headers: { 'content-type': 'text/event-stream' } },
+      ),
+  )
+  const res = await post(`${r.base}/api/v1/responses`, { model: 'my-model', input: 'Say OK', stream: true })
+  assert.equal(res.status, 200)
+  assert.match(res.headers.get('content-type') ?? '', /text\/event-stream/)
+  const text = await res.text()
+  const types = [...text.matchAll(/^event: (.+)$/gm)].map((m) => m[1])
+  assert.equal(types[0], 'response.created')
+  assert.equal(types.at(-1), 'response.completed')
+  assert.ok(text.includes('"total_tokens":10'))
+  assert.deepEqual(r.calls[0].body.stream_options, { include_usage: true })
+  await r.close()
+})
+
+test('Responses errors use the OpenAI error shape', async () => {
+  const r = await withRouter(() => completion('OK'))
+  const res = await post(`${r.base}/v1/responses`, { model: 'm', input: 'x', previous_response_id: 'resp_1' })
+  assert.equal(res.status, 400)
+  const body = (await res.json()) as { error: Obj }
+  assert.equal(body.error.type, 'invalid_request_error')
+  assert.match(String(body.error.message), /previous_response_id/)
+  assert.equal(r.calls.length, 0)
+  await r.close()
+})

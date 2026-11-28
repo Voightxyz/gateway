@@ -2,6 +2,7 @@ import http, { type IncomingMessage, type ServerResponse } from 'node:http'
 import { timingSafeEqual } from 'node:crypto'
 import { anthropicError, anthropicToOpenAI, createAnthropicStream, openAIToAnthropic } from './anthropic.js'
 import { applyProviderPreferences, splitOpenRouterRequest, stripReasoning, type OpenRouterExtras } from './openrouter.js'
+import { createResponsesStream, openAIToResponses, responsesToOpenAI, type ResponsesContext } from './responses.js'
 import { createSseRewriter } from './sse.js'
 import { callWithFallback, isRetryableStatus, upstreamName, type FallbackResult, type Upstream } from './upstream.js'
 import { VERSION } from './version.js'
@@ -11,6 +12,7 @@ import { VERSION } from './version.js'
  *
  *   POST /v1/chat/completions   OpenAI format, passed through
  *   POST /v1/messages           Anthropic format (Claude Code), translated
+ *   POST /v1/responses          OpenAI Responses format (Codex CLI), translated
  *   GET  /v1/models             the configured models
  *   GET  /health
  *
@@ -33,7 +35,7 @@ export type RouterOptions = {
   log?: (line: string) => void
 }
 
-type Format = 'openai' | 'anthropic'
+type Format = 'openai' | 'anthropic' | 'responses'
 type Obj = Record<string, unknown>
 
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -123,10 +125,16 @@ export function createRouterHandler(opts: RouterOptions) {
 
     let body: Obj = parsed
     let extras: OpenRouterExtras | null = null
+    let context: ResponsesContext | null = null
     if (format === 'anthropic') {
       const t = anthropicToOpenAI(parsed)
       if (!t.ok) return sendError(res, format, 400, t.message)
       body = t.body
+    } else if (format === 'responses') {
+      const t = responsesToOpenAI(parsed)
+      if (!t.ok) return sendError(res, format, 400, t.message)
+      body = t.body
+      context = t.context
     } else {
       // OpenAI requests may carry OpenRouter extras; upstreams never see them.
       const split = splitOpenRouterRequest(parsed)
@@ -150,7 +158,7 @@ export function createRouterHandler(opts: RouterOptions) {
     for (const model of candidates) {
       result = await callWithFallback(upstreams, { ...body, model }, {
         signal: abort.signal,
-        includeUsage: format === 'anthropic' || extras?.includeUsage === true,
+        includeUsage: format !== 'openai' || extras?.includeUsage === true,
         fetch: fetchImpl,
         onFailure: (u, detail) => log(`upstream ${upstreamName(u)} failed for ${String(model)}: ${detail}`),
       })
@@ -170,6 +178,7 @@ export function createRouterHandler(opts: RouterOptions) {
         const json = (await result.response.json().catch(() => null)) as unknown
         if (!isObj(json)) return sendError(res, format, 502, 'The upstream sent an unreadable answer.')
         if (format === 'anthropic') return sendJson(res, 200, openAIToAnthropic(json, publicModel))
+        if (context) return sendJson(res, 200, openAIToResponses(json, { publicModel, context }))
         return sendJson(res, 200, extras?.excludeReasoning ? stripReasoning(json) : json)
       }
 
@@ -182,7 +191,8 @@ export function createRouterHandler(opts: RouterOptions) {
       const write = (text: string) => {
         if (text && !res.writableEnded && !res.destroyed) res.write(text)
       }
-      const translator = format === 'anthropic' ? createAnthropicStream({ publicModel }) : null
+      const translator =
+        format === 'anthropic' ? createAnthropicStream({ publicModel }) : context ? createResponsesStream({ publicModel, context }) : null
       // OpenAI streams pass through untouched unless reasoning must be hidden.
       const rewriter = !translator && extras?.excludeReasoning ? createSseRewriter({ callerWantsUsage: true, stripReasoning: true }) : null
       const pipe = translator ?? rewriter
@@ -227,6 +237,7 @@ export function createRouterHandler(opts: RouterOptions) {
       if (req.method === 'GET' && path === '/v1/models') return listModels(res)
       if (req.method === 'POST' && path === '/v1/chat/completions') return await handleCall(req, res, 'openai', path)
       if (req.method === 'POST' && path === '/v1/messages') return await handleCall(req, res, 'anthropic', path)
+      if (req.method === 'POST' && path === '/v1/responses') return await handleCall(req, res, 'responses', path)
       if (req.method === 'GET' && path === '/') return sendJson(res, 200, { service: 'voight-router', version: VERSION, docs: 'https://github.com/Voightxyz/router' })
       return sendError(res, format, 404, `No route for ${req.method} ${path}.`)
     } catch (err) {
