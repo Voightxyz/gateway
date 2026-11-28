@@ -1,0 +1,21 @@
+name: Feature or agent request
+description: A feature, a request format, or an agent you want a tested guide for
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to do
+      description: The problem you are trying to solve, in your own words
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How the router could help
+      description: Optional. The behaviour you have in mind, or how another tool does it
+  - type: input
+    id: agent
+    attributes:
+      label: Agent, if this is a guide request
+      placeholder: "Name and version"

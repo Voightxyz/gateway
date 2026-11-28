@@ -1,0 +1,49 @@
+name: Bug report
+description: Something does not work as the README or a guide says
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Remove API keys and tokens from everything you paste. For a security problem, do not open an issue: see SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: Router version
+      description: Output of `npx @voightxyz/router --version`
+      placeholder: "0.1.1"
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: Agent or client, with its version
+      placeholder: "Claude Code 2.1.331, Codex CLI 0.172.0, OpenAI Python SDK 2.x..."
+    validations:
+      required: true
+  - type: input
+    id: upstream
+    attributes:
+      label: Upstream and model
+      description: The provider or model server behind the router, and the model id
+      placeholder: "vLLM 0.x with qwen3-32b, Ollama with llama3.3..."
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: How you started the router
+      description: The command, with keys replaced by the variable names
+      render: bash
+  - type: textarea
+    id: logs
+    attributes:
+      label: Router logs or error message
+      render: text
