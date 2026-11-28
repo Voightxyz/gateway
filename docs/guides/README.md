@@ -11,9 +11,11 @@ Each guide sets up one coding agent to run through Voight Router, so it can use 
 | Oh My Pi | OpenAI Chat Completions | [oh-my-pi.md](oh-my-pi.md) |
 | Crush | OpenAI Chat Completions | [crush.md](crush.md) |
 | Cline | OpenAI Chat Completions | [cline.md](cline.md) |
+| Roo Code | OpenAI Chat Completions | [roo-code.md](roo-code.md) |
 | Kilo Code | OpenAI Chat Completions | [kilo-code.md](kilo-code.md) |
 | Continue | OpenAI Chat Completions | [continue.md](continue.md) |
 | Aider | OpenAI Chat Completions | [aider.md](aider.md) |
+| Goose | OpenAI Chat Completions | [goose.md](goose.md) |
 
 ## Start the router
 

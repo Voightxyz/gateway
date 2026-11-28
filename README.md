@@ -86,7 +86,7 @@ A single upstream can also come from `VOIGHT_ROUTER_UPSTREAM`, `VOIGHT_ROUTER_AP
 
 ## Guides for coding agents
 
-Tested setups, one per agent: [Claude Code](docs/guides/claude-code.md), [Codex CLI](docs/guides/codex.md), [OpenCode](docs/guides/opencode.md), [Pi](docs/guides/pi.md), [Oh My Pi](docs/guides/oh-my-pi.md), [Crush](docs/guides/crush.md), [Cline](docs/guides/cline.md), [Kilo Code](docs/guides/kilo-code.md), [Continue](docs/guides/continue.md) and [Aider](docs/guides/aider.md). Each one was run end to end: editing files, running commands and fixing code until its tests passed. See the [guides index](docs/guides/README.md).
+Tested setups, one per agent: [Claude Code](docs/guides/claude-code.md), [Codex CLI](docs/guides/codex.md), [OpenCode](docs/guides/opencode.md), [Pi](docs/guides/pi.md), [Oh My Pi](docs/guides/oh-my-pi.md), [Crush](docs/guides/crush.md), [Cline](docs/guides/cline.md), [Roo Code](docs/guides/roo-code.md), [Kilo Code](docs/guides/kilo-code.md), [Continue](docs/guides/continue.md), [Aider](docs/guides/aider.md) and [Goose](docs/guides/goose.md). Each one was run end to end: editing files, running commands and fixing code until its tests passed. See the [guides index](docs/guides/README.md).
 
 ## Endpoints
 
