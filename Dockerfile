@@ -1,0 +1,28 @@
+# Voight Router as a container: the same engine as `npx @voightxyz/router`,
+# without installing Node. Built from this repository's source.
+#
+#   docker run --rm -p 4000:4000 -e PROVIDER_API_KEY=... ghcr.io/voightxyz/router \
+#     --upstream https://api.your-provider.com/v1 --api-key-env PROVIDER_API_KEY --model your-model-id
+
+FROM node:22-alpine AS build
+WORKDIR /src
+COPY package.json package-lock.json tsconfig.json tsconfig.build.json ./
+RUN npm ci --ignore-scripts
+COPY src ./src
+RUN npm run build
+
+FROM node:22-alpine
+LABEL org.opencontainers.image.title="Voight Router" \
+      org.opencontainers.image.description="Open-source LLM router: Claude Code, Codex and any OpenAI or Anthropic client on any OpenAI-compatible model" \
+      org.opencontainers.image.source="https://github.com/Voightxyz/router" \
+      org.opencontainers.image.licenses="Apache-2.0"
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=build /src/package.json ./
+COPY --from=build /src/dist ./dist
+USER node
+EXPOSE 4000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+# Listen on all interfaces inside the container; later flags win, so --host can still be overridden.
+ENTRYPOINT ["node", "dist/bin.js", "--host", "0.0.0.0"]

@@ -2,6 +2,15 @@
 
 All notable changes to `@voightxyz/router`. Versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- **Container image** `ghcr.io/voightxyz/router` (linux/amd64 and linux/arm64), built from this repository on every release, running as a non-root user with a health check.
+- **Single-file binaries** for Linux (x64, arm64), macOS (arm64, x64) and Windows (x64) on every release, built with Node's single executable applications. Not signed by Apple or Microsoft. `npm run build:binary` builds one for the current machine.
+- Every release carries `SHA256SUMS`, a CycloneDX SBOM and build provenance attestations for the binaries and the image.
+- OpenSSF Scorecard analysis, with its badge in the README.
+
 ## 0.1.2 (2026-11-28)
 
 ### Added

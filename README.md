@@ -7,6 +7,7 @@
 [![CI](https://github.com/Voightxyz/router/actions/workflows/ci.yml/badge.svg)](https://github.com/Voightxyz/router/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@voightxyz/router)](https://www.npmjs.com/package/@voightxyz/router)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Voightxyz/router/badge)](https://scorecard.dev/viewer/?uri=github.com/Voightxyz/router)
 
 **[Guides](docs/guides/README.md)** · **[npm](https://www.npmjs.com/package/@voightxyz/router)** · **[Hosted version](https://voight.xyz/router)** · **[Changelog](CHANGELOG.md)**
 
@@ -66,6 +67,28 @@ A local model works the same way, for example Ollama:
 ```bash
 npx @voightxyz/router --upstream http://127.0.0.1:11434/v1 --model qwen3:32b
 ```
+
+### Without Node
+
+**Container image** (Linux, amd64 and arm64). Inside the container the router listens on all interfaces:
+
+```bash
+docker run --rm -p 4000:4000 -e PROVIDER_API_KEY \
+  ghcr.io/voightxyz/router \
+  --upstream https://api.your-provider.com/v1 \
+  --api-key-env PROVIDER_API_KEY \
+  --model your-model-id
+```
+
+**Single-file binary** for Linux (x64, arm64), macOS (Apple Silicon, Intel) and Windows (x64), attached to every [release](https://github.com/Voightxyz/router/releases) with `SHA256SUMS`. The binaries are not signed by Apple or Microsoft, so the first run shows a warning. On macOS, after checking the checksum:
+
+```bash
+tar -xzf voight-router-macos-arm64.tar.gz
+xattr -d com.apple.quarantine voight-router-macos-arm64
+./voight-router-macos-arm64 --upstream http://127.0.0.1:11434/v1 --model qwen3:32b
+```
+
+Each release also carries an SBOM (`voight-router-sbom.cdx.json`) and build provenance for the binaries and the image, which you can verify with `gh attestation verify <file> --repo Voightxyz/router`.
 
 ## Configuration
 
