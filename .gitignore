@@ -6,3 +6,7 @@ dist/
 .DS_Store
 .voight-agent-id
 bin/
+python/dist/
+python/build/
+python/src/*.egg-info/
+__pycache__/

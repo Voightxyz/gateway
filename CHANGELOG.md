@@ -10,6 +10,7 @@ All notable changes to `@voightxyz/router`. Versions follow [semantic versioning
 - **Single-file binaries** for Linux (x64, arm64), macOS (arm64, x64) and Windows (x64) on every release, built with Node's single executable applications. Not signed by Apple or Microsoft. `npm run build:binary` builds one for the current machine.
 - Every release carries `SHA256SUMS`, a CycloneDX SBOM and build provenance attestations for the binaries and the image.
 - OpenSSF Scorecard analysis, with its badge in the README.
+- **voight-check** ([python/](python/README.md)): a Python command, standard library only, that tells whether a model behind any OpenAI-compatible endpoint is ready for coding agents (tool calls repeated and validated against the schema, tool results, tool calls in streams, parallel calls, JSON output, long context, prompt caching).
 
 ## 0.1.2 (2026-11-28)
 
