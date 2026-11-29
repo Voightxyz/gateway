@@ -5,3 +5,4 @@ dist/
 .env.*
 .DS_Store
 .voight-agent-id
+bin/
