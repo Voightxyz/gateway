@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "voight-check"
+version = "0.1.0"
+description = "Check whether a model behind any OpenAI-compatible endpoint is ready for coding agents: tool calls, streaming, JSON, long context and prompt caching."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.9"
+authors = [{ name = "Voight" }]
+keywords = ["llm", "openai", "tool calling", "agents", "claude code", "codex", "evaluation", "router"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Environment :: Console",
+  "Topic :: Software Development :: Testing",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/Voightxyz/router/tree/main/python"
+Source = "https://github.com/Voightxyz/router"
+
+[project.scripts]
+voight-check = "voight_check.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -90,6 +90,10 @@ xattr -d com.apple.quarantine voight-router-macos-arm64
 
 Each release also carries an SBOM (`voight-router-sbom.cdx.json`) and build provenance for the binaries and the image, which you can verify with `gh attestation verify <file> --repo Voightxyz/router`.
 
+### Check a model first
+
+[`voight-check`](python/README.md) (Python, `pip install voight-check`) tells you whether a model behind any OpenAI-compatible endpoint, the router included, is ready for coding agents: valid tool calls, tool results, tool calls in streams, JSON, long context and prompt caching.
+
 ## Configuration
 
 ### Fallback
