@@ -35,3 +35,15 @@ test('--tool-repair takes translated, all or off', () => {
   assert.equal(typeof all === 'string' ? null : all.toolRepair, 'all')
   assert.throws(() => parseArgs([...base, '--tool-repair', 'everything'], {}), UsageError)
 })
+
+test('--cache-control: drop by default, keep when asked, anything else refused', () => {
+  const base = ['--upstream', 'https://a.example/v1']
+  const keep = (argv: string[]) => {
+    const cfg = parseArgs(argv, {})
+    return typeof cfg === 'string' ? null : cfg.keepCacheControl
+  }
+  assert.equal(keep(base), false)
+  assert.equal(keep([...base, '--cache-control', 'keep']), true)
+  assert.equal(keep([...base, '--cache-control', 'drop']), false)
+  assert.throws(() => parseArgs([...base, '--cache-control', 'maybe'], {}), UsageError)
+})

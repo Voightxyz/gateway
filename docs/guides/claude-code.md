@@ -57,7 +57,7 @@ Claude Code assumes a Claude-sized context window and compacts the conversation 
 
 - **Thinking.** Reasoning from the model is counted in the usage but not shown.
 - **Web search.** It is a tool Anthropic runs on its servers, so the model does not get it. Web fetch works, since Claude Code runs it locally.
-- **Prompt caching.** `cache_control` is dropped; caching depends on your upstream.
+- **Prompt caching.** By default `cache_control` is dropped and caching depends on your upstream: most hosted providers cache repeated prompt prefixes on their own. If your upstream reads `cache_control` on OpenAI text parts (Alibaba Model Studio, for example), start the router with `--cache-control keep`. Cached tokens the upstream reports show up in Claude Code as cache reads.
 - **PDFs and file documents.** Not supported yet.
 
 ## Troubleshooting

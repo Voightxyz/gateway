@@ -22,6 +22,8 @@ Options:
   --tool-repair <mode>     Where broken tool-call arguments are repaired: translated (default:
                            Anthropic and Responses callers), all (also /v1/chat/completions,
                            where streamed tool calls then arrive whole), or off
+  --cache-control <mode>   Anthropic cache_control markers: drop (default) or keep, for
+                           upstreams that read them on OpenAI text parts
   -v, --version            Print the version
   -h, --help               Print this help
 
@@ -38,7 +40,7 @@ function fail(message: string): never {
   throw new UsageError(message)
 }
 
-export type CliConfig = { upstreams: Upstream[]; port: number; host: string; authToken?: string; timeoutMs: number; toolRepair: ToolRepairMode }
+export type CliConfig = { upstreams: Upstream[]; port: number; host: string; authToken?: string; timeoutMs: number; toolRepair: ToolRepairMode; keepCacheControl: boolean }
 
 /** Reads the options. `help`/`version` are returned, usage errors are thrown as UsageError. */
 export function parseArgs(argv: string[], env: NodeJS.ProcessEnv): CliConfig | 'help' | 'version' {
@@ -48,6 +50,7 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv): CliConfig | '
   let authToken: string | undefined
   let timeoutMs = 600_000
   let toolRepair: ToolRepairMode = 'translated'
+  let keepCacheControl = false
 
   const value = (i: number, flag: string): string => {
     const v = argv[i + 1]
@@ -110,6 +113,12 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv): CliConfig | '
         toolRepair = mode as ToolRepairMode
         break
       }
+      case '--cache-control': {
+        const mode = value(i++, a)
+        if (mode !== 'keep' && mode !== 'drop') fail('--cache-control must be keep or drop')
+        keepCacheControl = mode === 'keep'
+        break
+      }
       default:
         fail(`unknown option ${a}`)
     }
@@ -126,7 +135,7 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv): CliConfig | '
       fail(`not a valid URL: ${u.baseUrl}`)
     }
   }
-  return { upstreams, port, host, authToken, timeoutMs, toolRepair }
+  return { upstreams, port, host, authToken, timeoutMs, toolRepair, keepCacheControl }
 }
 
 const isLoopback = (host: string) => host === '127.0.0.1' || host === 'localhost' || host === '::1'

@@ -50,6 +50,8 @@ export type RouterOptions = {
   log?: (line: string) => void
   /** Where broken tool-call arguments are repaired. Default `translated`. */
   toolRepair?: ToolRepairMode
+  /** Keep Anthropic `cache_control` markers for upstreams that read them (default false: dropped). */
+  keepCacheControl?: boolean
 }
 
 type Format = 'openai' | 'anthropic' | 'responses'
@@ -154,7 +156,7 @@ export function createRouterHandler(opts: RouterOptions) {
     let extras: OpenRouterExtras | null = null
     let context: ResponsesContext | null = null
     if (format === 'anthropic') {
-      const t = anthropicToOpenAI(parsed)
+      const t = anthropicToOpenAI(parsed, { keepCacheControl: opts.keepCacheControl === true })
       if (!t.ok) return sendError(res, format, 400, t.message)
       body = t.body
     } else if (format === 'responses') {

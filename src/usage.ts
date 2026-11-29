@@ -20,7 +20,8 @@ export function readUsage(raw: unknown): Usage | null {
   const details = u.completion_tokens_details as Record<string, unknown> | undefined
   const reasoning = details ? nonNegInt(details.reasoning_tokens) : 0
   const promptDetails = u.prompt_tokens_details as Record<string, unknown> | undefined
-  const cached = promptDetails ? nonNegInt(promptDetails.cached_tokens) : 0
+  // OpenAI shape, or DeepSeek's own field.
+  const cached = Math.min(prompt, (promptDetails ? nonNegInt(promptDetails.cached_tokens) : 0) || nonNegInt(u.prompt_cache_hit_tokens))
   return {
     promptTokens: prompt,
     completionTokens: completion,

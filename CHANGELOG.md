@@ -2,9 +2,12 @@
 
 All notable changes to `@voightxyz/router`. Versions follow [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 0.1.3 (unreleased)
 
 ### Added
+
+- **Prompt caching.** `--cache-control keep` (library: `anthropicToOpenAI(body, { keepCacheControl: true })`) passes Claude Code's `cache_control` markers on to upstreams that read them, as `{"type": "ephemeral"}` on the OpenAI text parts of the marked system, text and tool-result blocks, at most 4. Default unchanged: dropped.
+- Cached prompt tokens reported by the upstream (OpenAI's `cached_tokens` or DeepSeek's `prompt_cache_hit_tokens`) come back to Anthropic callers as `cache_read_input_tokens`, with `input_tokens` counting the rest, as Anthropic does. `anthropicUsageOf` is exported.
 
 - **Container image** `ghcr.io/voightxyz/router` (linux/amd64 and linux/arm64), built from this repository on every release, running as a non-root user with a health check.
 - **Single-file binaries** for Linux (x64, arm64), macOS (arm64, x64) and Windows (x64) on every release, built with Node's single executable applications. Not signed by Apple or Microsoft. `npm run build:binary` builds one for the current machine.
