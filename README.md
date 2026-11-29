@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Voightxyz/router/main/docs/assets/voight-router.png" alt="Voight Router: Claude Code, Codex and ten more coding agents on any OpenAI-compatible model" width="100%">
+  <img src="https://raw.githubusercontent.com/Voightxyz/router/main/docs/assets/voight-router.png" alt="Voight Router: any coding agent or app on any OpenAI-compatible model" width="100%">
 </p>
 
 # Voight Router
@@ -11,7 +11,7 @@
 
 **[Guides](docs/guides/README.md)** · **[npm](https://www.npmjs.com/package/@voightxyz/router)** · **[Hosted version](https://voight.xyz/router)** · **[Changelog](CHANGELOG.md)**
 
-Open-source LLM router and gateway. Use **Claude Code**, **Codex CLI** and ten more coding agents, or any OpenAI or Anthropic client, with **any OpenAI-compatible model**: hosted providers, or your own vLLM, llama.cpp, Ollama or LM Studio.
+Open-source LLM router and gateway. Use **any OpenAI-compatible model**, from a hosted provider or your own vLLM, llama.cpp, Ollama or LM Studio, in **any coding agent or app that speaks the OpenAI or Anthropic API**. Setups for 12 coding agents are tested end to end.
 
 - **Format translation, both ways.** Anthropic Messages or the OpenAI Responses API in, OpenAI Chat Completions to the model, the caller's format out. Streaming, tool calls, images and tool errors included.
 - **OpenRouter compatible.** Fallback models, provider preferences, usage and reasoning options, and the `/api/v1` paths, so OpenRouter code switches by changing the base URL.
@@ -27,20 +27,20 @@ Each agent below was run end to end through the router: editing files, running c
 
 | Agent | Format it speaks | Guide |
 |---|---|---|
+| Aider | OpenAI Chat Completions | [aider.md](docs/guides/aider.md) |
 | Claude Code | Anthropic Messages, translated | [claude-code.md](docs/guides/claude-code.md) |
+| Cline | OpenAI Chat Completions | [cline.md](docs/guides/cline.md) |
 | Codex CLI | OpenAI Responses, translated | [codex.md](docs/guides/codex.md) |
+| Continue | OpenAI Chat Completions | [continue.md](docs/guides/continue.md) |
+| Crush | OpenAI Chat Completions | [crush.md](docs/guides/crush.md) |
+| Goose | OpenAI Chat Completions | [goose.md](docs/guides/goose.md) |
+| Kilo Code | OpenAI Chat Completions | [kilo-code.md](docs/guides/kilo-code.md) |
+| Oh My Pi | OpenAI Chat Completions | [oh-my-pi.md](docs/guides/oh-my-pi.md) |
 | OpenCode | OpenAI Chat Completions | [opencode.md](docs/guides/opencode.md) |
 | Pi | OpenAI Chat Completions | [pi.md](docs/guides/pi.md) |
-| Oh My Pi | OpenAI Chat Completions | [oh-my-pi.md](docs/guides/oh-my-pi.md) |
-| Crush | OpenAI Chat Completions | [crush.md](docs/guides/crush.md) |
-| Cline | OpenAI Chat Completions | [cline.md](docs/guides/cline.md) |
 | Roo Code | OpenAI Chat Completions | [roo-code.md](docs/guides/roo-code.md) |
-| Kilo Code | OpenAI Chat Completions | [kilo-code.md](docs/guides/kilo-code.md) |
-| Continue | OpenAI Chat Completions | [continue.md](docs/guides/continue.md) |
-| Aider | OpenAI Chat Completions | [aider.md](docs/guides/aider.md) |
-| Goose | OpenAI Chat Completions | [goose.md](docs/guides/goose.md) |
 
-Any other OpenAI or Anthropic client works the same way: point its base URL at the router.
+Your own app works the same way: point any OpenAI or Anthropic SDK, or plain HTTP, at the router.
 
 ## Quick start
 
@@ -54,13 +54,15 @@ npx @voightxyz/router \
   --model your-model-id
 ```
 
-Then point your agent at `http://127.0.0.1:4000`. For example, Claude Code:
+Then point any agent or app at it: `http://127.0.0.1:4000/v1` for OpenAI clients, `http://127.0.0.1:4000` for Anthropic ones. For example:
 
 ```bash
-ANTHROPIC_BASE_URL=http://127.0.0.1:4000 ANTHROPIC_AUTH_TOKEN=local ANTHROPIC_MODEL=your-model-id claude
+curl http://127.0.0.1:4000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "your-model-id", "messages": [{"role": "user", "content": "Hello"}]}'
 ```
 
-With `--model` set, every request goes to that model, including the background calls Claude Code makes with its own model names. For Codex CLI and the other agents, follow their [guide](#works-with).
+With `--model` set, every request goes to that model, whatever model name the client sends (some agents also make background calls with their own model names). For each coding agent, follow its [guide](#works-with).
 
 A local model works the same way, for example Ollama:
 

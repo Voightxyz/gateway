@@ -4,18 +4,18 @@ Each guide sets up one coding agent to run through Voight Router, so it can use 
 
 | Agent | Format it speaks | Guide |
 |---|---|---|
+| Aider | OpenAI Chat Completions | [aider.md](aider.md) |
 | Claude Code | Anthropic Messages, translated | [claude-code.md](claude-code.md) |
+| Cline | OpenAI Chat Completions | [cline.md](cline.md) |
 | Codex CLI | OpenAI Responses, translated | [codex.md](codex.md) |
+| Continue | OpenAI Chat Completions | [continue.md](continue.md) |
+| Crush | OpenAI Chat Completions | [crush.md](crush.md) |
+| Goose | OpenAI Chat Completions | [goose.md](goose.md) |
+| Kilo Code | OpenAI Chat Completions | [kilo-code.md](kilo-code.md) |
+| Oh My Pi | OpenAI Chat Completions | [oh-my-pi.md](oh-my-pi.md) |
 | OpenCode | OpenAI Chat Completions | [opencode.md](opencode.md) |
 | Pi | OpenAI Chat Completions | [pi.md](pi.md) |
-| Oh My Pi | OpenAI Chat Completions | [oh-my-pi.md](oh-my-pi.md) |
-| Crush | OpenAI Chat Completions | [crush.md](crush.md) |
-| Cline | OpenAI Chat Completions | [cline.md](cline.md) |
 | Roo Code | OpenAI Chat Completions | [roo-code.md](roo-code.md) |
-| Kilo Code | OpenAI Chat Completions | [kilo-code.md](kilo-code.md) |
-| Continue | OpenAI Chat Completions | [continue.md](continue.md) |
-| Aider | OpenAI Chat Completions | [aider.md](aider.md) |
-| Goose | OpenAI Chat Completions | [goose.md](goose.md) |
 
 ## Start the router
 
