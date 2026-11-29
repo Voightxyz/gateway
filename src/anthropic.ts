@@ -11,9 +11,14 @@ import { finalToolArgs, type ToolRepairOptions } from './repair.js'
  * come from the upstream's own OpenAI usage block, untouched.
  *
  * Not translated (dropped on the way in): thinking blocks and the `thinking`
- * setting, cache_control, metadata, top_k, server tools (web search, code
- * execution...) and any other Anthropic-only field. Reasoning the upstream
- * generates is counted in the usage but not shown.
+ * setting, metadata, top_k, server tools (web search, code execution...) and
+ * any other Anthropic-only field. `cache_control` is dropped too unless
+ * `keepCacheControl` is set: then each marked system, text or tool-result
+ * block keeps an `{ "type": "ephemeral" }` marker on its OpenAI text part (at
+ * most 4, the last ones), for upstreams that read it (Alibaba Model Studio,
+ * for example). Reasoning the upstream generates is counted in the usage but
+ * not shown. Cached prompt tokens the upstream reports come back as
+ * `cache_read_input_tokens`.
  */
 
 const randomUUID = () => globalThis.crypto.randomUUID()
@@ -67,6 +72,16 @@ export function anthropicError(status: number, message: string) {
 
 export type TranslatedRequest = { ok: true; body: Obj } | { ok: false; message: string; param: string }
 
+/** Options of `anthropicToOpenAI`. */
+export type AnthropicTranslateOptions = {
+  /** Keep `cache_control` markers as `{ type: 'ephemeral' }` on the OpenAI text parts (default: dropped). */
+  keepCacheControl?: boolean
+}
+
+const CACHE_MARK = { type: 'ephemeral' }
+const MAX_CACHE_MARKS = 4
+const marked = (b: unknown): boolean => isObj(b) && isObj(b.cache_control)
+
 const fail = (message: string, param: string): TranslatedRequest => ({ ok: false, message, param })
 
 /** Text of a string or of the `text` blocks in a block list. */
@@ -90,14 +105,14 @@ function imagePart(block: Obj): Obj | null {
   return null
 }
 
-/** OpenAI user content: a plain string when it is only text, else the part list. */
+/** OpenAI user content: a plain string when it is only unmarked text, else the part list. */
 function userContent(parts: Obj[]): string | Obj[] {
-  if (parts.every((p) => p.type === 'text')) return parts.map((p) => p.text as string).join('\n\n')
+  if (parts.every((p) => p.type === 'text' && !p.cache_control)) return parts.map((p) => p.text as string).join('\n\n')
   return parts
 }
 
 /** One Anthropic message → one or more OpenAI messages (tool results become `tool` messages). */
-function translateMessage(m: Obj, i: number): { ok: true; out: Obj[] } | { ok: false; message: string; param: string } {
+function translateMessage(m: Obj, i: number, keepCache = false): { ok: true; out: Obj[] } | { ok: false; message: string; param: string } {
   const role = m.role
   const param = `messages[${i}]`
   if (role !== 'user' && role !== 'assistant' && role !== 'system') {
@@ -136,7 +151,7 @@ function translateMessage(m: Obj, i: number): { ok: true; out: Obj[] } | { ok: f
     const b = m.content[j]
     if (!isObj(b)) continue
     const where = `messages[${i}].content[${j}]`
-    if (b.type === 'text' && typeof b.text === 'string') parts.push({ type: 'text', text: b.text })
+    if (b.type === 'text' && typeof b.text === 'string') parts.push({ type: 'text', text: b.text, ...(keepCache && marked(b) ? { cache_control: CACHE_MARK } : {}) })
     else if (b.type === 'image') {
       const p = imagePart(b)
       if (!p) return { ok: false, message: `${where}: unsupported image source.`, param: where }
@@ -154,7 +169,12 @@ function translateMessage(m: Obj, i: number): { ok: true; out: Obj[] } | { ok: f
           }
         }
       }
-      toolMsgs.push({ role: 'tool', tool_call_id: String(b.tool_use_id ?? ''), content: texts.join('\n\n') })
+      const toolText = texts.join('\n\n')
+      toolMsgs.push({
+        role: 'tool',
+        tool_call_id: String(b.tool_use_id ?? ''),
+        content: keepCache && marked(b) ? [{ type: 'text', text: toolText, cache_control: CACHE_MARK }] : toolText,
+      })
     } else if (b.type === 'document') {
       const src = b.source
       if (isObj(src) && src.type === 'text' && typeof src.data === 'string') parts.push({ type: 'text', text: src.data })
@@ -192,16 +212,20 @@ function translateTools(tools: unknown): Obj[] {
  * with an OpenAI meaning are carried over; everything else is dropped so no
  * Anthropic-only field ever reaches a source.
  */
-export function anthropicToOpenAI(body: Obj): TranslatedRequest {
+export function anthropicToOpenAI(body: Obj, opts: AnthropicTranslateOptions = {}): TranslatedRequest {
   if (!Array.isArray(body.messages) || body.messages.length === 0) return fail('`messages` must be a non-empty array.', 'messages')
 
+  const keepCache = opts.keepCacheControl === true
   const messages: Obj[] = []
   const system = textOf(body.system)
-  if (system !== '') messages.push({ role: 'system', content: system })
+  if (system !== '') {
+    const systemMarked = keepCache && Array.isArray(body.system) && body.system.some(marked)
+    messages.push({ role: 'system', content: systemMarked ? [{ type: 'text', text: system, cache_control: CACHE_MARK }] : system })
+  }
   for (let i = 0; i < body.messages.length; i++) {
     const m = body.messages[i]
     if (!isObj(m)) return fail(`messages[${i}] must be an object.`, `messages[${i}]`)
-    const t = translateMessage(m, i)
+    const t = translateMessage(m, i, keepCache)
     if (!t.ok) return fail(t.message, t.param)
     for (const out of t.out) {
       if (out.role !== 'system') {
@@ -215,10 +239,14 @@ export function anthropicToOpenAI(body: Obj): TranslatedRequest {
       if (text === '') continue
       if (messages.every((x) => x.role === 'system')) {
         if (messages.length === 0) messages.push({ role: 'system', content: text })
-        else messages[0].content = `${String(messages[0].content)}\n\n${text}`
+        else if (Array.isArray(messages[0].content)) {
+          const part = messages[0].content[0] as Obj
+          part.text = `${String(part.text)}\n\n${text}`
+        } else messages[0].content = `${String(messages[0].content)}\n\n${text}`
       } else messages.push({ role: 'user', content: text })
     }
   }
+  if (keepCache) capCacheMarks(messages)
 
   const out: Obj = { model: body.model, messages }
   if (body.max_tokens !== undefined) out.max_tokens = body.max_tokens
@@ -242,6 +270,13 @@ export function anthropicToOpenAI(body: Obj): TranslatedRequest {
     }
   }
   return { ok: true, body: out }
+}
+
+/** At most MAX_CACHE_MARKS markers, keeping the last ones (the longest cached prefixes). */
+function capCacheMarks(messages: Obj[]): void {
+  const parts: Obj[] = []
+  for (const m of messages) if (Array.isArray(m.content)) for (const p of m.content) if (isObj(p) && p.cache_control) parts.push(p)
+  for (const p of parts.slice(0, Math.max(0, parts.length - MAX_CACHE_MARKS))) delete p.cache_control
 }
 
 // ---------------------------------------------------------------- response
@@ -268,10 +303,20 @@ export function toolArgsJson(args: string): string {
   }
 }
 
-const anthropicUsage = (raw: unknown) => {
-  const u = readUsage(raw)
-  return { input_tokens: u?.promptTokens ?? 0, output_tokens: u?.completionTokens ?? 0 }
+/**
+ * OpenAI usage → Anthropic usage. Anthropic counts cache reads apart from
+ * `input_tokens`, so cached prompt tokens move to `cache_read_input_tokens`
+ * (only when the upstream reported some).
+ */
+export function anthropicUsageOf(u: { promptTokens: number; completionTokens: number; cachedTokens?: number } | null | undefined): Obj {
+  const prompt = u?.promptTokens ?? 0
+  const cached = Math.min(prompt, u?.cachedTokens ?? 0)
+  return cached > 0
+    ? { input_tokens: prompt - cached, output_tokens: u?.completionTokens ?? 0, cache_read_input_tokens: cached }
+    : { input_tokens: prompt, output_tokens: u?.completionTokens ?? 0 }
 }
+
+const anthropicUsage = (raw: unknown) => anthropicUsageOf(readUsage(raw))
 
 /**
  * Non-streaming OpenAI completion → Anthropic message. Broken tool-call
@@ -386,7 +431,7 @@ export function createAnthropicStream(opts: {
     out += sse('message_delta', {
       type: 'message_delta',
       delta: { stop_reason: stopReason(finish, toolOrder.length > 0), stop_sequence: null },
-      usage: { input_tokens: usage?.promptTokens ?? 0, output_tokens: usage?.completionTokens ?? 0 },
+      usage: anthropicUsageOf(usage),
     })
     out += sse('message_stop', { type: 'message_stop' })
     return out

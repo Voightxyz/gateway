@@ -14,7 +14,8 @@ Used by Claude Code and the Anthropic SDKs, on `POST /v1/messages`.
 | `tool_use` / `tool_result` | `tool_calls` / `tool` messages; images a tool returns follow as a user turn |
 | `tools`, `tool_choice` (`auto`, `any`, `tool`, `none`), `disable_parallel_tool_use` | `tools`, `tool_choice`, `parallel_tool_calls` |
 | `max_tokens`, `stop_sequences`, `temperature`, `top_p` | `max_tokens`, `stop`, `temperature`, `top_p` |
-| `thinking`, `cache_control`, `metadata`, `top_k`, server tools | Dropped |
+| `thinking`, `metadata`, `top_k`, server tools | Dropped |
+| `cache_control` | Dropped by default; with `--cache-control keep`, each marked system, text or tool-result block keeps `{"type": "ephemeral"}` on its OpenAI text part (at most 4, the last ones) |
 
 On the way back:
 

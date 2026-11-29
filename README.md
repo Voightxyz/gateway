@@ -121,6 +121,7 @@ The next upstream is tried when the current one is unreachable or answers 404, 4
 | `--auth-token-env <NAME>` | | Require clients to send this token (`x-api-key` or `Authorization: Bearer`) |
 | `--timeout <seconds>` | `600` | Deadline for one call |
 | `--tool-repair <mode>` | `translated` | Where broken tool-call arguments are repaired: `translated`, `all` or `off`. See [Tool call repair](#tool-call-repair) |
+| `--cache-control <mode>` | `drop` | `keep` passes Anthropic `cache_control` markers on as `{"type": "ephemeral"}` on the OpenAI text parts, for upstreams that read them (Alibaba Model Studio, for example). Leave it at `drop` for upstreams that do not |
 
 A single upstream can also come from `VOIGHT_ROUTER_UPSTREAM`, `VOIGHT_ROUTER_API_KEY` and `VOIGHT_ROUTER_MODEL`.
 

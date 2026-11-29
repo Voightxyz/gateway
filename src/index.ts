@@ -2,12 +2,14 @@ export {
   anthropicError,
   anthropicErrorType,
   anthropicToOpenAI,
+  anthropicUsageOf,
   createAnthropicStream,
   openAIToAnthropic,
   stopReason,
   toolArgsJson,
   type AnthropicErrorType,
   type AnthropicStream,
+  type AnthropicTranslateOptions,
   type TranslatedRequest,
 } from './anthropic.js'
 export { createSseRewriter, completionBytes, type SseRewriter, type SseRewriterOptions, type StreamStats } from './sse.js'

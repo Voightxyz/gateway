@@ -375,3 +375,71 @@ test('non-streaming answers are repaired the same way', () => {
   // Without options, syntax is still repaired (no schema fixes).
   assert.deepEqual(((openAIToAnthropic(json, 'm').content as Obj[])[0]).input, { command: 'ls', timeout: '10' })
 })
+
+// ── prompt caching ──
+
+const CC = { type: 'ephemeral' }
+const cachedReq = () => ({
+  model: 'm',
+  max_tokens: 100,
+  system: [
+    { type: 'text', text: 'You are Claude Code.' },
+    { type: 'text', text: 'Project rules.', cache_control: CC },
+  ],
+  messages: [
+    { role: 'user', content: [{ type: 'text', text: 'Read the file.' }] },
+    { role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'read', input: { path: 'a.ts' } }] },
+    { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'file text', cache_control: CC }] },
+    { role: 'user', content: [{ type: 'text', text: 'Now fix it.', cache_control: CC }] },
+  ],
+})
+
+test('cache_control is dropped by default: the translation is unchanged', () => {
+  const t = anthropicToOpenAI(cachedReq())
+  assert.ok(t.ok)
+  if (!t.ok) return
+  const msgs = t.body.messages as Obj[]
+  assert.equal(msgs[0].content, 'You are Claude Code.\n\nProject rules.')
+  assert.equal(msgs[3].content, 'file text')
+  assert.equal(msgs[4].content, 'Now fix it.')
+  assert.ok(!JSON.stringify(t.body).includes('cache_control'))
+})
+
+test('keepCacheControl: marked system, tool-result and text blocks keep an ephemeral marker on their text part', () => {
+  const t = anthropicToOpenAI(cachedReq(), { keepCacheControl: true })
+  assert.ok(t.ok)
+  if (!t.ok) return
+  const msgs = t.body.messages as Obj[]
+  assert.deepEqual(msgs[0].content, [{ type: 'text', text: 'You are Claude Code.\n\nProject rules.', cache_control: CC }])
+  assert.deepEqual(msgs[3], { role: 'tool', tool_call_id: 't1', content: [{ type: 'text', text: 'file text', cache_control: CC }] })
+  assert.deepEqual(msgs[4].content, [{ type: 'text', text: 'Now fix it.', cache_control: CC }])
+  // Unmarked user text stays a plain string.
+  assert.equal(msgs[1].content, 'Read the file.')
+})
+
+test('keepCacheControl: at most 4 markers, the last ones; a later system message joins the marked system part', () => {
+  const req = {
+    model: 'm',
+    system: [{ type: 'text', text: 'S', cache_control: CC }],
+    messages: [
+      { role: 'system', content: 'Extra system.' },
+      ...[1, 2, 3, 4, 5].map((n) => ({ role: 'user', content: [{ type: 'text', text: `u${n}`, cache_control: CC }] })),
+    ],
+  }
+  const t = anthropicToOpenAI(req, { keepCacheControl: true })
+  assert.ok(t.ok)
+  if (!t.ok) return
+  const msgs = t.body.messages as Obj[]
+  assert.equal(((msgs[0].content as Obj[])[0] as Obj).text, 'S\n\nExtra system.')
+  const marks = JSON.stringify(t.body).split('"cache_control"').length - 1
+  assert.equal(marks, 4)
+  assert.ok(!('cache_control' in (msgs[0].content as Obj[])[0]), 'the oldest marker (system) is the one removed')
+})
+
+test('cached prompt tokens come back as cache_read_input_tokens, input_tokens without them', () => {
+  const json = { choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }], usage: { prompt_tokens: 1000, completion_tokens: 5, prompt_tokens_details: { cached_tokens: 800 } } }
+  const out = openAIToAnthropic(json, 'm')
+  assert.deepEqual(out.usage, { input_tokens: 200, output_tokens: 5, cache_read_input_tokens: 800 })
+  const plain = openAIToAnthropic({ ...json, usage: { prompt_tokens: 10, completion_tokens: 2 } }, 'm')
+  assert.deepEqual(plain.usage, { input_tokens: 10, output_tokens: 2 })
+})
