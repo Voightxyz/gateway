@@ -2,7 +2,7 @@
 
 All notable changes to `@voightxyz/router`. Versions follow [semantic versioning](https://semver.org/).
 
-## 0.1.3 (unreleased)
+## 0.1.3 (2026-11-29)
 
 ### Added
 
