@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Voightxyz/router/main/docs/assets/voight-router.png" alt="Voight Router: any coding agent or app on any OpenAI-compatible model" width="100%">
+  <img src="https://raw.githubusercontent.com/Voightxyz/router/main/docs/assets/voight-router-banner.png" alt="Voight Router: any coding agent or app on any OpenAI-compatible model" width="100%">
 </p>
 
 # Voight Router
