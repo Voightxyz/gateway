@@ -11,14 +11,13 @@
 
 **[Guides](docs/guides/README.md)** · **[npm](https://www.npmjs.com/package/@voightxyz/router)** · **[Hosted version](https://voight.xyz/router)** · **[Changelog](CHANGELOG.md)**
 
-Open-source LLM router and gateway. Use **any OpenAI-compatible model**, from a hosted provider or your own vLLM, llama.cpp, Ollama or LM Studio, in **any coding agent or app that speaks the OpenAI or Anthropic API**. Setups for 12 coding agents are tested end to end.
+**Coding agents and AI apps are tied to one API format, and open models often break their tool calls.** Voight Router sits in between, so any agent or app that speaks the OpenAI or Anthropic API can use any OpenAI-compatible model: a hosted provider, or your own vLLM, llama.cpp, Ollama or LM Studio.
 
 - **Format translation, both ways.** Anthropic Messages or the OpenAI Responses API in, OpenAI Chat Completions to the model, the caller's format out. Streaming, tool calls, images and tool errors included.
-- **OpenRouter compatible.** Fallback models, provider preferences, usage and reasoning options, and the `/api/v1` paths, so OpenRouter code switches by changing the base URL.
 - **Tool call repair.** Broken tool-call arguments from open models are fixed before they reach the agent: JSON syntax, and values that do not match the tool's schema.
+- **OpenRouter compatible.** Fallback models, provider preferences, usage and reasoning options, and the `/api/v1` paths, so OpenRouter code switches by changing the base URL.
 - **Fallback.** List several upstreams; if one fails before answering, the next one takes the call. Answers are never spliced across upstreams.
-- **One command, or a library.** Run it with `npx`, or import the translation functions into your own gateway.
-- **Small.** Zero runtime dependencies, Node 20+, about 60 kB packed.
+- **Runs anywhere.** With `npx`, a container image or a single-file binary, or as a library in your own gateway. Zero runtime dependencies, about 60 kB packed.
 - **Nothing stored.** Prompts and answers only pass through memory. Logs hold method, path, upstream, status and time.
 
 ## Works with
