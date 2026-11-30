@@ -2,6 +2,19 @@
 
 All notable changes to `@voightxyz/router`. Versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- Property-based tests with [fast-check](https://fast-check.dev) (development only; the package still has no dependencies): streams give the same output wherever the network splits them, tool-call arguments come out whole and unchanged however they arrive, repaired arguments are always a JSON object or nothing, and Anthropic text conversations keep every turn.
+- Each release binary's build provenance is also attached to the release as `<file>.intoto.jsonl`.
+- CodeQL analysis of the engine, the Python checker and the workflows.
+- Dependabot version updates: monthly, grouped, only versions public for at least 14 days.
+
+### Changed
+
+- The container base image, the CI actions and the Python build tools are pinned by digest or hash.
+
 ## 0.1.3 (2026-11-29)
 
 ### Added

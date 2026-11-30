@@ -4,16 +4,16 @@
 #   docker run --rm -p 4000:4000 -e PROVIDER_API_KEY=... ghcr.io/voightxyz/router \
 #     --upstream https://api.your-provider.com/v1 --api-key-env PROVIDER_API_KEY --model your-model-id
 
-FROM node:22-alpine AS build
+FROM node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS build
 WORKDIR /src
 COPY package.json package-lock.json tsconfig.json tsconfig.build.json ./
 RUN npm ci --ignore-scripts
 COPY src ./src
 RUN npm run build
 
-FROM node:22-alpine
+FROM node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
 LABEL org.opencontainers.image.title="Voight Router" \
-      org.opencontainers.image.description="Open-source LLM router: Claude Code, Codex and any OpenAI or Anthropic client on any OpenAI-compatible model" \
+      org.opencontainers.image.description="Open-source LLM router: any agent or app that speaks the OpenAI or Anthropic API, on any OpenAI-compatible model" \
       org.opencontainers.image.source="https://github.com/Voightxyz/router" \
       org.opencontainers.image.licenses="Apache-2.0"
 ENV NODE_ENV=production

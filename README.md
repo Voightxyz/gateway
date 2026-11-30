@@ -89,7 +89,7 @@ xattr -d com.apple.quarantine voight-router-macos-arm64
 ./voight-router-macos-arm64 --upstream http://127.0.0.1:11434/v1 --model qwen3:32b
 ```
 
-Each release also carries an SBOM (`voight-router-sbom.cdx.json`) and build provenance for the binaries and the image, which you can verify with `gh attestation verify <file> --repo Voightxyz/router`.
+Each release also carries an SBOM (`voight-router-sbom.cdx.json`) and build provenance for the binaries and the image, which you can verify with `gh attestation verify <file> --repo Voightxyz/router`. From 0.1.4 each binary's provenance is also attached next to it as `<file>.intoto.jsonl`, for offline checks with `--bundle`.
 
 ### Check a model first
 
