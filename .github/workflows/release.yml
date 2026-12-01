@@ -2,7 +2,8 @@ name: Release artifacts
 
 # When a GitHub release is published: single-file binaries for five platforms
 # (unsigned: macOS gets an ad-hoc signature only), a multi-arch container image
-# on GitHub Container Registry, an SBOM, and build provenance for the binaries.
+# on GitHub Container Registry, an SBOM, and build provenance for the binaries
+# (attested on GitHub and attached next to each binary as <file>.intoto.jsonl).
 # The npm package is published separately.
 
 on:
@@ -53,14 +54,19 @@ jobs:
           f=$(ls voight-router-* | head -1)
           if [[ "$f" == *.exe ]]; then 7z a -bd "${f%.exe}.zip" "$f" >/dev/null; out="${f%.exe}.zip"; else tar -czf "$f.tar.gz" "$f"; out="$f.tar.gz"; fi
           echo "ASSET=bin/$out" >> "$GITHUB_ENV"
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      - id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: ${{ env.ASSET }}
       - name: Upload to the release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" "$ASSET" --clobber
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          # The provenance bundle also goes next to the binary, one JSON line, so it can be checked offline.
+          node -e "const fs=require('fs');fs.writeFileSync(process.argv[2],JSON.stringify(JSON.parse(fs.readFileSync(process.argv[1],'utf8')))+'\\n')" "$BUNDLE" "$ASSET.intoto.jsonl"
+          gh release upload "$TAG" "$ASSET" "$ASSET.intoto.jsonl" --clobber
 
   checksums:
     name: Checksums and SBOM
