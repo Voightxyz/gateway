@@ -9,7 +9,7 @@
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Voightxyz/router/badge)](https://scorecard.dev/viewer/?uri=github.com/Voightxyz/router)
 
-**[Guides](docs/guides/README.md)** · **[npm](https://www.npmjs.com/package/@voightxyz/router)** · **[Hosted version](https://voight.xyz/router)** · **[Changelog](CHANGELOG.md)**
+**[Guides](docs/guides/README.md)** · **[npm](https://www.npmjs.com/package/@voightxyz/router)** · **[Hosted on Voight](https://voight.xyz/router)** · **[Changelog](CHANGELOG.md)**
 
 **Coding agents and AI apps are tied to one API format, and open models often break their tool calls.** Voight Router sits in between, so any agent or app that speaks the OpenAI or Anthropic API can use any OpenAI-compatible model: a hosted provider, or your own vLLM, llama.cpp, Ollama or LM Studio.
 
@@ -232,7 +232,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Hosted version
 
-[Voight Router](https://voight.xyz/router) runs this same engine behind a single Voight key: one prepaid balance for many models, no provider accounts to manage, and every call visible in Voight Observability. Join the waitlist at [voight.xyz/router](https://voight.xyz/router).
+[Voight](https://voight.xyz/router), the verified marketplace for AI models, runs this same engine behind a single Voight key: open models from verified providers, one balance, a monthly limit per key and every call with its exact cost. Get a key at [dashboard.voight.xyz/router](https://dashboard.voight.xyz/router).
 
 ## Contributing
 
