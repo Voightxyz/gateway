@@ -60,3 +60,14 @@ test('the old @voightxyz/router names are still exported', async () => {
   assert.equal(lib.createRouterHandler, lib.createGatewayHandler)
   assert.equal(lib.startRouter, lib.startGateway)
 })
+
+test('trailing slashes come off the upstream URL in linear time', async () => {
+  const { trimTrailingSlashes } = await import('../src/upstream.js')
+  assert.equal(trimTrailingSlashes('https://a.example/v1///'), 'https://a.example/v1')
+  assert.equal(trimTrailingSlashes('https://a.example/v1'), 'https://a.example/v1')
+  assert.equal(trimTrailingSlashes('///'), '')
+  const long = 'https://a.example/' + '/'.repeat(200_000) + 'x'
+  const t0 = performance.now()
+  assert.equal(trimTrailingSlashes(long), long)
+  assert.ok(performance.now() - t0 < 50)
+})

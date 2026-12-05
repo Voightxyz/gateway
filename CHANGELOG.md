@@ -11,6 +11,10 @@ All notable changes to `@voightxyz/gateway`. Versions follow [semantic versionin
 - The health check and `/` report `service: "voight-gateway"`; `/v1/models` lists models as `owned_by: "voight-gateway"`.
 - The container base image, the CI actions and the Python build tools are pinned by digest or hash.
 
+### Fixed
+
+- Trailing slashes come off the upstream URL with a plain loop instead of a regex, so a URL with a very long run of slashes can no longer make a call slow (CodeQL `js/polynomial-redos`).
+
 ### Added
 
 - Property-based tests with [fast-check](https://fast-check.dev) (development only; the package still has no dependencies): streams give the same output wherever the network splits them, tool-call arguments come out whole and unchanged however they arrive, repaired arguments are always a JSON object or nothing, and Anthropic text conversations keep every turn.
