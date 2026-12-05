@@ -36,7 +36,7 @@ export type ToolRepairMode = 'translated' | 'all' | 'off'
 
 export const TOOL_REPAIR_MODES: readonly ToolRepairMode[] = ['translated', 'all', 'off']
 
-export type RouterOptions = {
+export type GatewayOptions = {
   /** OpenAI-compatible upstreams, in fallback order. */
   upstreams: Upstream[]
   /** When set, callers must send it as `x-api-key` or `Authorization: Bearer`. */
@@ -128,7 +128,7 @@ function callerStatus(upstreamStatus: number): number {
   return 502
 }
 
-export function createRouterHandler(opts: RouterOptions) {
+export function createGatewayHandler(opts: GatewayOptions) {
   const timeoutMs = opts.timeoutMs ?? 10 * 60_000
   const maxBody = opts.maxBodyBytes ?? 20 * 1024 * 1024
   const log = opts.log ?? (() => {})
@@ -263,7 +263,7 @@ export function createRouterHandler(opts: RouterOptions) {
 
   function listModels(res: ServerResponse) {
     const ids = [...new Set(opts.upstreams.map((u) => u.model).filter((m): m is string => !!m))]
-    sendJson(res, 200, { object: 'list', data: ids.map((id) => ({ id, object: 'model', created: 0, owned_by: 'voight-router' })) })
+    sendJson(res, 200, { object: 'list', data: ids.map((id) => ({ id, object: 'model', created: 0, owned_by: 'voight-gateway' })) })
   }
 
   return async function handler(req: IncomingMessage, res: ServerResponse) {
@@ -272,12 +272,12 @@ export function createRouterHandler(opts: RouterOptions) {
     const path = rawPath.startsWith('/api/v1/') ? rawPath.slice(4) : rawPath
     const format: Format = path.startsWith('/v1/messages') ? 'anthropic' : 'openai'
     try {
-      if (req.method === 'GET' && path === '/health') return sendJson(res, 200, { status: 'ok', service: 'voight-router', version: VERSION })
+      if (req.method === 'GET' && path === '/health') return sendJson(res, 200, { status: 'ok', service: 'voight-gateway', version: VERSION })
       if (req.method === 'GET' && path === '/v1/models') return listModels(res)
       if (req.method === 'POST' && path === '/v1/chat/completions') return await handleCall(req, res, 'openai', path)
       if (req.method === 'POST' && path === '/v1/messages') return await handleCall(req, res, 'anthropic', path)
       if (req.method === 'POST' && path === '/v1/responses') return await handleCall(req, res, 'responses', path)
-      if (req.method === 'GET' && path === '/') return sendJson(res, 200, { service: 'voight-router', version: VERSION, docs: 'https://github.com/Voightxyz/router' })
+      if (req.method === 'GET' && path === '/') return sendJson(res, 200, { service: 'voight-gateway', version: VERSION, docs: 'https://github.com/Voightxyz/gateway' })
       return sendError(res, format, 404, `No route for ${req.method} ${path}.`)
     } catch (err) {
       log(`error on ${req.method} ${path}: ${(err as Error).message}`)
@@ -288,10 +288,17 @@ export function createRouterHandler(opts: RouterOptions) {
 }
 
 /** Starts the gateway. Resolves once it is listening. */
-export function startRouter(opts: RouterOptions & { port?: number; host?: string }): Promise<http.Server> {
-  const server = http.createServer(createRouterHandler(opts))
+export function startGateway(opts: GatewayOptions & { port?: number; host?: string }): Promise<http.Server> {
+  const server = http.createServer(createGatewayHandler(opts))
   return new Promise((resolve, reject) => {
     server.once('error', reject)
     server.listen(opts.port ?? 4000, opts.host ?? '127.0.0.1', () => resolve(server))
   })
 }
+
+/** @deprecated Renamed to {@link GatewayOptions}; kept so code written for `@voightxyz/router` keeps working. */
+export type RouterOptions = GatewayOptions
+/** @deprecated Renamed to {@link createGatewayHandler}. */
+export const createRouterHandler = createGatewayHandler
+/** @deprecated Renamed to {@link startGateway}. */
+export const startRouter = startGateway

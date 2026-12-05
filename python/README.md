@@ -56,12 +56,12 @@ Exit code 0 when the model is ready, 1 when it is not, 2 when the endpoint canno
 
 The key is read from an environment variable, never from the command line, and is only sent to `--base-url`. Every check is a real request, so it uses tokens on your account: the default run is about 12 requests.
 
-## With Voight Router
+## With Voight Gateway
 
-Test the model your agent will see through the router, translation and tool-call repair included:
+Test the model your agent will see through the gateway, translation and tool-call repair included:
 
 ```bash
-npx @voightxyz/router --upstream https://api.your-provider.com/v1 --api-key-env PROVIDER_API_KEY --model your-model-id
+npx @voightxyz/gateway --upstream https://api.your-provider.com/v1 --api-key-env PROVIDER_API_KEY --model your-model-id
 voight-check --base-url http://127.0.0.1:4000/v1 --model your-model-id
 ```
 

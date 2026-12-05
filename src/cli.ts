@@ -1,12 +1,12 @@
-import { startRouter, TOOL_REPAIR_MODES, type ToolRepairMode } from './server.js'
+import { startGateway, TOOL_REPAIR_MODES, type ToolRepairMode } from './server.js'
 import { upstreamName, type Upstream } from './upstream.js'
 import { VERSION } from './version.js'
 
-const HELP = `voight-router ${VERSION}
+const HELP = `voight-gateway ${VERSION}
 Use Claude Code, or any OpenAI or Anthropic client, with any OpenAI-compatible model.
 
 Usage:
-  voight-router --upstream <url> [--api-key-env <NAME>] [--model <id>] [options]
+  voight-gateway --upstream <url> [--api-key-env <NAME>] [--model <id>] [options]
 
 Upstreams (repeat the group for fallback, in order):
   --upstream <url>         Base URL of an OpenAI-compatible API, e.g. https://api.example.com/v1
@@ -28,7 +28,8 @@ Options:
   -h, --help               Print this help
 
 Single upstream from the environment:
-  VOIGHT_ROUTER_UPSTREAM, VOIGHT_ROUTER_API_KEY, VOIGHT_ROUTER_MODEL
+  VOIGHT_GATEWAY_UPSTREAM, VOIGHT_GATEWAY_API_KEY, VOIGHT_GATEWAY_MODEL
+  (the older VOIGHT_ROUTER_* names still work)
 
 Keys are read from environment variables only, never from arguments, so they
 stay out of your shell history.
@@ -124,10 +125,12 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv): CliConfig | '
     }
   }
 
-  if (upstreams.length === 0 && env.VOIGHT_ROUTER_UPSTREAM) {
-    upstreams.push({ baseUrl: env.VOIGHT_ROUTER_UPSTREAM, apiKey: env.VOIGHT_ROUTER_API_KEY || undefined, model: env.VOIGHT_ROUTER_MODEL || undefined })
+  // VOIGHT_GATEWAY_* first; the VOIGHT_ROUTER_* names from @voightxyz/router still work.
+  const fromEnv = (name: string) => env[`VOIGHT_GATEWAY_${name}`] || env[`VOIGHT_ROUTER_${name}`] || undefined
+  if (upstreams.length === 0 && fromEnv('UPSTREAM')) {
+    upstreams.push({ baseUrl: fromEnv('UPSTREAM') as string, apiKey: fromEnv('API_KEY'), model: fromEnv('MODEL') })
   }
-  if (upstreams.length === 0) fail('no upstream: pass --upstream <url> or set VOIGHT_ROUTER_UPSTREAM')
+  if (upstreams.length === 0) fail('no upstream: pass --upstream <url> or set VOIGHT_GATEWAY_UPSTREAM')
   for (const u of upstreams) {
     try {
       new URL(u.baseUrl)
@@ -146,7 +149,7 @@ export async function main() {
     parsed = parseArgs(process.argv.slice(2), process.env)
   } catch (err) {
     if (!(err instanceof UsageError)) throw err
-    process.stderr.write(`voight-router: ${err.message}\nRun voight-router --help for usage.\n`)
+    process.stderr.write(`voight-gateway: ${err.message}\nRun voight-gateway --help for usage.\n`)
     process.exit(1)
   }
   if (parsed === 'help') return void process.stdout.write(HELP)
@@ -155,12 +158,12 @@ export async function main() {
   if (!isLoopback(cfg.host) && !cfg.authToken) {
     process.stderr.write(`warning: listening on ${cfg.host} without --auth-token-env: anyone who can reach it can spend your upstream keys.\n`)
   }
-  const server = await startRouter({ ...cfg, log: (line) => process.stderr.write(`${new Date().toISOString()} ${line}\n`) })
+  const server = await startGateway({ ...cfg, log: (line) => process.stderr.write(`${new Date().toISOString()} ${line}\n`) })
   const base = `http://${cfg.host.includes(':') ? `[${cfg.host}]` : cfg.host}:${cfg.port}`
   const model = cfg.upstreams[0].model ?? '<model id>'
   process.stdout.write(
     [
-      `Voight Router ${VERSION} listening on ${base}`,
+      `Voight Gateway ${VERSION} listening on ${base}`,
       `Upstreams: ${cfg.upstreams.map((u) => `${upstreamName(u)}${u.model ? ` (${u.model})` : ''}`).join(' -> ')}`,
       '',
       'Claude Code:',
@@ -168,8 +171,8 @@ export async function main() {
       '',
       'Codex CLI (in ~/.codex/config.toml):',
       `  model = "${model}"`,
-      '  model_provider = "voight-router"',
-      '  [model_providers.voight-router]',
+      '  model_provider = "voight-gateway"',
+      '  [model_providers.voight-gateway]',
       `  base_url = "${base}/v1"`,
       '  wire_api = "responses"',
       ...(cfg.authToken ? ['  env_key = "<variable holding your token>"'] : []),

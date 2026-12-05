@@ -53,5 +53,15 @@ export {
   type FallbackResult,
   type Upstream,
 } from './upstream.js'
-export { createRouterHandler, startRouter, TOOL_REPAIR_MODES, type RouterOptions, type ToolRepairMode } from './server.js'
+export {
+  createGatewayHandler,
+  startGateway,
+  TOOL_REPAIR_MODES,
+  type GatewayOptions,
+  type ToolRepairMode,
+  // Old names from @voightxyz/router, still exported.
+  createRouterHandler,
+  startRouter,
+  type RouterOptions,
+} from './server.js'
 export { VERSION } from './version.js'

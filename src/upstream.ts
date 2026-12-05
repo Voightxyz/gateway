@@ -48,13 +48,23 @@ export function isRetryableStatus(status: number): boolean {
   return status === 404 || status === 408 || status === 409 || status === 429 || status >= 500
 }
 
+/**
+ * The base URL without trailing slashes. A plain loop instead of a regex, so a
+ * URL with a very long run of slashes costs linear time.
+ */
+export function trimTrailingSlashes(url: string): string {
+  let end = url.length
+  while (end > 0 && url.charCodeAt(end - 1) === 47) end--
+  return url.slice(0, end)
+}
+
 export function callUpstream(upstream: Upstream, body: Record<string, unknown>, signal: AbortSignal, fetchImpl: typeof fetch = fetch): Promise<Response> {
   const headers: Record<string, string> = {
     'content-type': 'application/json',
     accept: body.stream === true ? 'text/event-stream' : 'application/json',
   }
   if (upstream.apiKey) headers.authorization = `Bearer ${upstream.apiKey}`
-  return fetchImpl(`${upstream.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+  return fetchImpl(`${trimTrailingSlashes(upstream.baseUrl)}/chat/completions`, {
     method: 'POST',
     headers,
     body: JSON.stringify(body),

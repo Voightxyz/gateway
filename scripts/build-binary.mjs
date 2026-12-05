@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Builds a single-file Voight Router binary for the machine it runs on, with
+// Builds a single-file Voight Gateway binary for the machine it runs on, with
 // Node's Single Executable Applications: the engine is bundled into one
 // CommonJS file, turned into a blob and injected into a copy of the node
 // binary. No signing: macOS gets an ad-hoc signature (required on Apple
 // Silicon to run at all), Windows none.
 //
-//   npm run build && node scripts/build-binary.mjs   ->   bin/voight-router-<os>-<arch>[.exe]
+//   npm run build && node scripts/build-binary.mjs   ->   bin/voight-gateway-<os>-<arch>[.exe]
 
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, writeFileSync, rmSync, chmodSync } from 'node:fs'
@@ -18,7 +18,7 @@ const arch = process.arch
 const exe = process.platform === 'win32' ? '.exe' : ''
 const outDir = 'bin'
 const work = join(outDir, '.sea')
-const name = `voight-router-${os}-${arch}${exe}`
+const name = `voight-gateway-${os}-${arch}${exe}`
 const target = join(outDir, name)
 
 rmSync(work, { recursive: true, force: true })
@@ -31,13 +31,13 @@ await build({
   platform: 'node',
   format: 'cjs',
   target: 'node20',
-  outfile: join(work, 'router.cjs'),
+  outfile: join(work, 'gateway.cjs'),
   legalComments: 'none',
   logLevel: 'warning',
 })
 
 // 2. The blob.
-writeFileSync(join(work, 'sea-config.json'), JSON.stringify({ main: join(work, 'router.cjs'), output: join(work, 'sea.blob'), disableExperimentalSEAWarning: true, useCodeCache: false }))
+writeFileSync(join(work, 'sea-config.json'), JSON.stringify({ main: join(work, 'gateway.cjs'), output: join(work, 'sea.blob'), disableExperimentalSEAWarning: true, useCodeCache: false }))
 execFileSync(process.execPath, ['--experimental-sea-config', join(work, 'sea-config.json')], { stdio: 'inherit' })
 
 // 3. Inject it into a copy of node. A universal macOS node (both CPU types in

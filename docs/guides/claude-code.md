@@ -1,14 +1,14 @@
 # Claude Code with any model
 
-Claude Code speaks the Anthropic Messages API. Voight Router translates it to OpenAI Chat Completions and back, so Claude Code runs on any OpenAI-compatible model: a hosted provider, or your own vLLM, llama.cpp, Ollama or LM Studio.
+Claude Code speaks the Anthropic Messages API. Voight Gateway translates it to OpenAI Chat Completions and back, so Claude Code runs on any OpenAI-compatible model: a hosted provider, or your own vLLM, llama.cpp, Ollama or LM Studio.
 
 **Tested:** Claude Code 2.1.331 with Qwen 3.8 27B. Writing, editing and reading files, running commands, parallel tool calls and failing tools all worked.
 
-## 1. Start the router
+## 1. Start the gateway
 
 ```bash
 export PROVIDER_API_KEY=...
-npx @voightxyz/router \
+npx @voightxyz/gateway \
   --upstream https://api.your-provider.com/v1 \
   --api-key-env PROVIDER_API_KEY \
   --model your-model-id
@@ -19,7 +19,7 @@ Keep `--model` set. Claude Code also makes background calls with its own model n
 For a local model, point `--upstream` at it, for example Ollama:
 
 ```bash
-npx @voightxyz/router --upstream http://127.0.0.1:11434/v1 --model qwen3:32b
+npx @voightxyz/gateway --upstream http://127.0.0.1:11434/v1 --model qwen3:32b
 ```
 
 ## 2. Run Claude Code
@@ -31,7 +31,7 @@ ANTHROPIC_MODEL=your-model-id \
 claude
 ```
 
-`ANTHROPIC_AUTH_TOKEN` can be any text unless the router runs with `--auth-token-env`. In that case, use the same token.
+`ANTHROPIC_AUTH_TOKEN` can be any text unless the gateway runs with `--auth-token-env`. In that case, use the same token.
 
 To keep the setting, put the variables in the `env` block of `~/.claude/settings.json` (all projects) or `.claude/settings.local.json` (one project):
 
@@ -57,14 +57,14 @@ Claude Code assumes a Claude-sized context window and compacts the conversation 
 
 - **Thinking.** Reasoning from the model is counted in the usage but not shown.
 - **Web search.** It is a tool Anthropic runs on its servers, so the model does not get it. Web fetch works, since Claude Code runs it locally.
-- **Prompt caching.** By default `cache_control` is dropped and caching depends on your upstream: most hosted providers cache repeated prompt prefixes on their own. If your upstream reads `cache_control` on OpenAI text parts (Alibaba Model Studio, for example), start the router with `--cache-control keep`. Cached tokens the upstream reports show up in Claude Code as cache reads.
+- **Prompt caching.** By default `cache_control` is dropped and caching depends on your upstream: most hosted providers cache repeated prompt prefixes on their own. If your upstream reads `cache_control` on OpenAI text parts (Alibaba Model Studio, for example), start the gateway with `--cache-control keep`. Cached tokens the upstream reports show up in Claude Code as cache reads.
 - **PDFs and file documents.** Not supported yet.
 
 ## Troubleshooting
 
 | Symptom | Cause |
 |---|---|
-| `401` from the router | It runs with `--auth-token-env` and `ANTHROPIC_AUTH_TOKEN` does not match |
-| `502` | The upstream refused the router's key: check the variable named in `--api-key-env` |
+| `401` from the gateway | It runs with `--auth-token-env` and `ANTHROPIC_AUTH_TOKEN` does not match |
+| `502` | The upstream refused the gateway's key: check the variable named in `--api-key-env` |
 | Model not found | `--model` is missing, so Claude Code's own model names reach the upstream |
 | The model writes tool calls as text | The model does not support tool calls well: try a larger one |

@@ -15,8 +15,15 @@ test('upstream groups, keys from env only, fallback order kept', () => {
 })
 
 test('single upstream from the environment', () => {
-  const cfg = parseArgs([], { VOIGHT_ROUTER_UPSTREAM: 'https://a.example/v1', VOIGHT_ROUTER_API_KEY: 'k', VOIGHT_ROUTER_MODEL: 'm' })
+  const cfg = parseArgs([], { VOIGHT_GATEWAY_UPSTREAM: 'https://a.example/v1', VOIGHT_GATEWAY_API_KEY: 'k', VOIGHT_GATEWAY_MODEL: 'm' })
   assert.deepEqual(typeof cfg === 'string' ? null : cfg.upstreams, [{ baseUrl: 'https://a.example/v1', apiKey: 'k', model: 'm' }])
+})
+
+test('the older VOIGHT_ROUTER_* names still work, and the new ones win', () => {
+  const old = parseArgs([], { VOIGHT_ROUTER_UPSTREAM: 'https://a.example/v1', VOIGHT_ROUTER_API_KEY: 'k', VOIGHT_ROUTER_MODEL: 'm' })
+  assert.deepEqual(typeof old === 'string' ? null : old.upstreams, [{ baseUrl: 'https://a.example/v1', apiKey: 'k', model: 'm' }])
+  const both = parseArgs([], { VOIGHT_GATEWAY_UPSTREAM: 'https://new.example/v1', VOIGHT_ROUTER_UPSTREAM: 'https://old.example/v1' })
+  assert.equal(typeof both === 'string' ? null : both.upstreams[0].baseUrl, 'https://new.example/v1')
 })
 
 test('help, version and usage errors', () => {
@@ -46,4 +53,21 @@ test('--cache-control: drop by default, keep when asked, anything else refused',
   assert.equal(keep([...base, '--cache-control', 'keep']), true)
   assert.equal(keep([...base, '--cache-control', 'drop']), false)
   assert.throws(() => parseArgs([...base, '--cache-control', 'maybe'], {}), UsageError)
+})
+
+test('the old @voightxyz/router names are still exported', async () => {
+  const lib = await import('../src/index.js')
+  assert.equal(lib.createRouterHandler, lib.createGatewayHandler)
+  assert.equal(lib.startRouter, lib.startGateway)
+})
+
+test('trailing slashes come off the upstream URL in linear time', async () => {
+  const { trimTrailingSlashes } = await import('../src/upstream.js')
+  assert.equal(trimTrailingSlashes('https://a.example/v1///'), 'https://a.example/v1')
+  assert.equal(trimTrailingSlashes('https://a.example/v1'), 'https://a.example/v1')
+  assert.equal(trimTrailingSlashes('///'), '')
+  const long = 'https://a.example/' + '/'.repeat(200_000) + 'x'
+  const t0 = performance.now()
+  assert.equal(trimTrailingSlashes(long), long)
+  assert.ok(performance.now() - t0 < 50)
 })

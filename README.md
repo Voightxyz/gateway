@@ -1,17 +1,19 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Voightxyz/router/main/docs/assets/voight-router-banner.png" alt="Voight Router: any coding agent or app on any OpenAI-compatible model" width="100%">
+  <img src="https://raw.githubusercontent.com/Voightxyz/gateway/main/docs/assets/voight-gateway-banner.png" alt="Voight Gateway: any coding agent or app on any OpenAI-compatible model" width="100%">
 </p>
 
-# Voight Router
+# Voight Gateway
 
-[![CI](https://github.com/Voightxyz/router/actions/workflows/ci.yml/badge.svg)](https://github.com/Voightxyz/router/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/@voightxyz/router)](https://www.npmjs.com/package/@voightxyz/router)
+> Formerly **Voight Router** (`@voightxyz/router`). Same engine, new name: the `voight-router` command, the `VOIGHT_ROUTER_*` variables and the old function names keep working.
+
+[![CI](https://github.com/Voightxyz/gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/Voightxyz/gateway/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@voightxyz/gateway)](https://www.npmjs.com/package/@voightxyz/gateway)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Voightxyz/router/badge)](https://scorecard.dev/viewer/?uri=github.com/Voightxyz/router)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Voightxyz/gateway/badge)](https://scorecard.dev/viewer/?uri=github.com/Voightxyz/gateway)
 
-**[Guides](docs/guides/README.md)** · **[npm](https://www.npmjs.com/package/@voightxyz/router)** · **[Hosted on Voight](https://voight.xyz/router)** · **[Changelog](CHANGELOG.md)**
+**[Guides](docs/guides/README.md)** · **[npm](https://www.npmjs.com/package/@voightxyz/gateway)** · **[Hosted on Voight](https://voight.xyz/router)** · **[Changelog](CHANGELOG.md)**
 
-**Coding agents and AI apps are tied to one API format, and open models often break their tool calls.** Voight Router sits in between, so any agent or app that speaks the OpenAI or Anthropic API can use any OpenAI-compatible model: a hosted provider, or your own vLLM, llama.cpp, Ollama or LM Studio.
+**Coding agents and AI apps are tied to one API format, and open models often break their tool calls.** Voight Gateway sits in between, so any agent or app that speaks the OpenAI or Anthropic API can use any OpenAI-compatible model: a hosted provider, or your own vLLM, llama.cpp, Ollama or LM Studio.
 
 - **Format translation, both ways.** Anthropic Messages or the OpenAI Responses API in, OpenAI Chat Completions to the model, the caller's format out. Streaming, tool calls, images and tool errors included.
 - **Tool call repair.** Broken tool-call arguments from open models are fixed before they reach the agent: JSON syntax, and values that do not match the tool's schema.
@@ -22,7 +24,7 @@
 
 ## Works with
 
-Each agent below was run end to end through the router: editing files, running commands and fixing code until its tests passed. Every guide names the version it was tested with.
+Each agent below was run end to end through the gateway: editing files, running commands and fixing code until its tests passed. Every guide names the version it was tested with.
 
 | Agent | Format it speaks | Guide |
 |---|---|---|
@@ -39,15 +41,15 @@ Each agent below was run end to end through the router: editing files, running c
 | Pi | OpenAI Chat Completions | [pi.md](docs/guides/pi.md) |
 | Roo Code | OpenAI Chat Completions | [roo-code.md](docs/guides/roo-code.md) |
 
-Your own app works the same way: point any OpenAI or Anthropic SDK, or plain HTTP, at the router.
+Your own app works the same way: point any OpenAI or Anthropic SDK, or plain HTTP, at the gateway.
 
 ## Quick start
 
-Start the router in front of your provider. Keys are read from environment variables, never from arguments.
+Start the gateway in front of your provider. Keys are read from environment variables, never from arguments.
 
 ```bash
 export PROVIDER_API_KEY=...
-npx @voightxyz/router \
+npx @voightxyz/gateway \
   --upstream https://api.your-provider.com/v1 \
   --api-key-env PROVIDER_API_KEY \
   --model your-model-id
@@ -66,34 +68,34 @@ With `--model` set, every request goes to that model, whatever model name the cl
 A local model works the same way, for example Ollama:
 
 ```bash
-npx @voightxyz/router --upstream http://127.0.0.1:11434/v1 --model qwen3:32b
+npx @voightxyz/gateway --upstream http://127.0.0.1:11434/v1 --model qwen3:32b
 ```
 
 ### Without Node
 
-**Container image** (Linux, amd64 and arm64). Inside the container the router listens on all interfaces:
+**Container image** (Linux, amd64 and arm64). Inside the container the gateway listens on all interfaces:
 
 ```bash
 docker run --rm -p 4000:4000 -e PROVIDER_API_KEY \
-  ghcr.io/voightxyz/router \
+  ghcr.io/voightxyz/gateway \
   --upstream https://api.your-provider.com/v1 \
   --api-key-env PROVIDER_API_KEY \
   --model your-model-id
 ```
 
-**Single-file binary** for Linux (x64, arm64), macOS (Apple Silicon, Intel) and Windows (x64), attached to every [release](https://github.com/Voightxyz/router/releases) with `SHA256SUMS`. The binaries are not signed by Apple or Microsoft, so the first run shows a warning. On macOS, after checking the checksum:
+**Single-file binary** for Linux (x64, arm64), macOS (Apple Silicon, Intel) and Windows (x64), attached to every [release](https://github.com/Voightxyz/gateway/releases) with `SHA256SUMS`. The binaries are not signed by Apple or Microsoft, so the first run shows a warning. On macOS, after checking the checksum:
 
 ```bash
-tar -xzf voight-router-macos-arm64.tar.gz
-xattr -d com.apple.quarantine voight-router-macos-arm64
-./voight-router-macos-arm64 --upstream http://127.0.0.1:11434/v1 --model qwen3:32b
+tar -xzf voight-gateway-macos-arm64.tar.gz
+xattr -d com.apple.quarantine voight-gateway-macos-arm64
+./voight-gateway-macos-arm64 --upstream http://127.0.0.1:11434/v1 --model qwen3:32b
 ```
 
-Each release also carries an SBOM (`voight-router-sbom.cdx.json`) and build provenance for the binaries and the image, which you can verify with `gh attestation verify <file> --repo Voightxyz/router`. From 0.1.4 each binary's provenance is also attached next to it as `<file>.intoto.jsonl`, for offline checks with `--bundle`.
+Each release also carries an SBOM (`voight-gateway-sbom.cdx.json`) and build provenance for the binaries and the image, which you can verify with `gh attestation verify <file> --repo Voightxyz/gateway`. From 0.1.4 each binary's provenance is also attached next to it as `<file>.intoto.jsonl`, for offline checks with `--bundle`.
 
 ### Check a model first
 
-[`voight-check`](python/README.md) (Python, `pip install voight-check`) tells you whether a model behind any OpenAI-compatible endpoint, the router included, is ready for coding agents: valid tool calls, tool results, tool calls in streams, JSON, long context and prompt caching.
+[`voight-check`](python/README.md) (Python, `pip install voight-check`) tells you whether a model behind any OpenAI-compatible endpoint, the gateway included, is ready for coding agents: valid tool calls, tool results, tool calls in streams, JSON, long context and prompt caching.
 
 ## Configuration
 
@@ -102,7 +104,7 @@ Each release also carries an SBOM (`voight-router-sbom.cdx.json`) and build prov
 Repeat the upstream group. Order is priority:
 
 ```bash
-npx @voightxyz/router \
+npx @voightxyz/gateway \
   --upstream https://api.provider-a.com/v1 --api-key-env KEY_A --model model-a \
   --upstream http://127.0.0.1:8000/v1 --model model-b
 ```
@@ -124,7 +126,7 @@ The next upstream is tried when the current one is unreachable or answers 404, 4
 | `--tool-repair <mode>` | `translated` | Where broken tool-call arguments are repaired: `translated`, `all` or `off`. See [Tool call repair](#tool-call-repair) |
 | `--cache-control <mode>` | `drop` | `keep` passes Anthropic `cache_control` markers on as `{"type": "ephemeral"}` on the OpenAI text parts, for upstreams that read them (Alibaba Model Studio, for example). Leave it at `drop` for upstreams that do not |
 
-A single upstream can also come from `VOIGHT_ROUTER_UPSTREAM`, `VOIGHT_ROUTER_API_KEY` and `VOIGHT_ROUTER_MODEL`.
+A single upstream can also come from `VOIGHT_GATEWAY_UPSTREAM`, `VOIGHT_GATEWAY_API_KEY` and `VOIGHT_GATEWAY_MODEL` (the older `VOIGHT_ROUTER_*` names still work).
 
 ## Endpoints
 
@@ -142,7 +144,7 @@ Every `/v1/...` route also answers on `/api/v1/...`, the path OpenRouter clients
 
 Code written for OpenRouter works by changing only the base URL (`http://127.0.0.1:4000/api/v1`) and the key. The extras are taken out of the body, so upstreams only ever receive plain OpenAI requests:
 
-| Field | What the router does |
+| Field | What the gateway does |
 |---|---|
 | `models: [...]` | Fallback models, tried in order after `model` when one fails before answering (when the upstreams do not force a model with `--model`) |
 | `provider.order`, `only`, `ignore`, `allow_fallbacks` | Applied to your upstreams, matched by `--name` |
@@ -156,11 +158,11 @@ Code written for OpenRouter works by changing only the base URL (`http://127.0.0
 
 Anthropic Messages and OpenAI Responses requests are translated to Chat Completions for the model, and the answer goes back in the caller's format, streaming included. Tool calls are sent whole, so their JSON stays valid even when the upstream splits them. A stream that stops mid-answer ends with an error event, never with a fake end.
 
-The field-by-field tables are in [docs/translation.md](docs/translation.md). The translation layer runs in production in the hosted Voight Router and was tested with real sessions of Claude Code and Codex CLI.
+The field-by-field tables are in [docs/translation.md](docs/translation.md). The translation layer runs in production in the hosted Voight Gateway and was tested with real sessions of Claude Code and Codex CLI.
 
 ## Tool call repair
 
-Open models sometimes send tool-call arguments that are not valid JSON, or that are valid but do not match the tool's schema. Without repair, the agent gets a failed tool call and the model has to write it again. The router fixes what it can before the answer reaches the agent.
+Open models sometimes send tool-call arguments that are not valid JSON, or that are valid but do not match the tool's schema. Without repair, the agent gets a failed tool call and the model has to write it again. The gateway fixes what it can before the answer reaches the agent.
 
 **JSON syntax:** trailing or missing commas, raw line breaks and stray quotes inside strings (common when the model writes code into a file), single quotes, unquoted keys, `True`/`None`, comments, a code fence or text around the object, and closing brackets left out.
 
@@ -179,12 +181,12 @@ What it never does:
 | `all` | Also `/v1/chat/completions`. Streamed tool calls are then held back and sent whole, repaired, at the end of the answer, instead of as they are written. |
 | `off` | Nowhere. |
 
-Each repaired call adds `repaired=N` to the router's log line for that request. The content is never logged.
+Each repaired call adds `repaired=N` to the gateway's log line for that request. The content is never logged.
 
 ## Use it as a library
 
 ```ts
-import { anthropicToOpenAI, openAIToAnthropic, createAnthropicStream } from '@voightxyz/router'
+import { anthropicToOpenAI, openAIToAnthropic, createAnthropicStream } from '@voightxyz/gateway'
 
 const translated = anthropicToOpenAI(anthropicRequestBody)
 if (!translated.ok) throw new Error(translated.message)
@@ -204,16 +206,16 @@ Or mount the whole gateway in your own Node server:
 
 ```ts
 import http from 'node:http'
-import { createRouterHandler } from '@voightxyz/router'
+import { createGatewayHandler } from '@voightxyz/gateway'
 
-http.createServer(createRouterHandler({ upstreams: [{ baseUrl: 'https://api.example.com/v1', apiKey: process.env.KEY, model: 'model-id' }] })).listen(4000)
+http.createServer(createGatewayHandler({ upstreams: [{ baseUrl: 'https://api.example.com/v1', apiKey: process.env.KEY, model: 'model-id' }] })).listen(4000)
 ```
 
 ## Security
 
 - Binds to `127.0.0.1` by default. If you bind it elsewhere, set `--auth-token-env`; otherwise anyone who reaches it spends your keys.
 - Upstream keys come only from environment variables, so they stay out of shell history.
-- The upstream refusing the router's key is reported as a 502, never as the caller's authentication error.
+- The upstream refusing the gateway's key is reported as a 502, never as the caller's authentication error.
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
