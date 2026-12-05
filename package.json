@@ -1,11 +1,13 @@
 {
-  "name": "@voightxyz/router",
-  "version": "0.1.3",
-  "description": "Open-source LLM router and gateway: any OpenAI-compatible model in any coding agent or app that speaks the OpenAI or Anthropic API. Format translation, tool-call repair and fallback.",
+  "name": "@voightxyz/gateway",
+  "version": "0.1.4",
+  "description": "Open-source AI gateway and LLM router: any OpenAI-compatible model in any coding agent or app that speaks the OpenAI or Anthropic API. Format translation, tool-call repair and fallback. Formerly @voightxyz/router.",
   "keywords": [
     "llm",
-    "router",
     "gateway",
+    "ai-gateway",
+    "llm-gateway",
+    "router",
     "claude-code",
     "anthropic",
     "openai",
@@ -20,10 +22,10 @@
   "homepage": "https://voight.xyz/router",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Voightxyz/router.git"
+    "url": "git+https://github.com/Voightxyz/gateway.git"
   },
   "bugs": {
-    "url": "https://github.com/Voightxyz/router/issues"
+    "url": "https://github.com/Voightxyz/gateway/issues"
   },
   "license": "Apache-2.0",
   "author": "Voight (https://voight.xyz)",
@@ -37,6 +39,7 @@
     }
   },
   "bin": {
+    "voight-gateway": "dist/bin.js",
     "voight-router": "dist/bin.js"
   },
   "files": [

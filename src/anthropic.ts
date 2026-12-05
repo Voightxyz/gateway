@@ -5,7 +5,7 @@ import { finalToolArgs, type ToolRepairOptions } from './repair.js'
 /**
  * Anthropic Messages format ↔ OpenAI Chat Completions. Pure: no I/O.
  *
- * The router speaks OpenAI to every upstream. A caller that speaks Anthropic
+ * The gateway speaks OpenAI to every upstream. A caller that speaks Anthropic
  * (Claude Code, the Anthropic SDKs) is translated on the way in, and the
  * answer is translated back, streaming and tool calls included. Token counts
  * come from the upstream's own OpenAI usage block, untouched.

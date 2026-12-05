@@ -2,14 +2,14 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { AddressInfo } from 'node:net'
 import type { Server } from 'node:http'
-import { startRouter, type RouterOptions } from '../src/server.js'
+import { startGateway, type GatewayOptions } from '../src/server.js'
 import { callWithFallback, isRetryableStatus, upstreamBody } from '../src/upstream.js'
 
 type Obj = Record<string, unknown>
 type Call = { url: string; body: Obj; auth: string | null }
 
-/** A router on a random local port whose upstreams are a fake fetch. */
-async function withRouter(answer: (call: Call, n: number) => Response | Promise<Response>, over: Partial<RouterOptions> = {}) {
+/** A gateway on a random local port whose upstreams are a fake fetch. */
+async function withGateway(answer: (call: Call, n: number) => Response | Promise<Response>, over: Partial<GatewayOptions> = {}) {
   const calls: Call[] = []
   const fake = (async (url: string, init: RequestInit) => {
     const headers = init.headers as Record<string, string>
@@ -17,7 +17,7 @@ async function withRouter(answer: (call: Call, n: number) => Response | Promise<
     calls.push(call)
     return answer(call, calls.length)
   }) as unknown as typeof fetch
-  const server: Server = await startRouter({
+  const server: Server = await startGateway({
     upstreams: [
       { baseUrl: 'https://one.example/v1', apiKey: 'k1', model: 'model-one' },
       { baseUrl: 'https://two.example/v1/', model: 'model-two' },
@@ -37,7 +37,7 @@ const sseOf = (...objs: unknown[]) => objs.map((o) => (o === '[DONE]' ? 'data: [
 const completion = (content: string) => Response.json({ id: 'c', choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }], usage: { prompt_tokens: 7, completion_tokens: 2 } })
 
 test('Anthropic request in, OpenAI to the upstream with its model and key, Anthropic message out', async () => {
-  const r = await withRouter(() => completion('OK'))
+  const r = await withGateway(() => completion('OK'))
   const res = await post(`${r.base}/v1/messages`, { model: 'my-model', max_tokens: 100, system: 'Be brief.', messages: [{ role: 'user', content: 'Say OK' }] })
   assert.equal(res.status, 200)
   const msg = (await res.json()) as Obj
@@ -56,7 +56,7 @@ test('Anthropic request in, OpenAI to the upstream with its model and key, Anthr
 })
 
 test('Anthropic streaming: translated events, usage requested from the upstream', async () => {
-  const r = await withRouter(
+  const r = await withGateway(
     () =>
       new Response(
         sseOf(
@@ -80,7 +80,7 @@ test('Anthropic streaming: translated events, usage requested from the upstream'
 
 test('OpenAI requests pass through, streaming untouched', async () => {
   const stream = sseOf({ choices: [{ index: 0, delta: { content: 'hey' }, finish_reason: 'stop' }] }, '[DONE]')
-  const r = await withRouter((call) => (call.body.stream ? new Response(stream, { headers: { 'content-type': 'text/event-stream' } }) : completion('hello')))
+  const r = await withGateway((call) => (call.body.stream ? new Response(stream, { headers: { 'content-type': 'text/event-stream' } }) : completion('hello')))
   let res = await post(`${r.base}/v1/chat/completions`, { model: 'x', messages: [{ role: 'user', content: 'hi' }] })
   assert.equal(((await res.json()) as { choices: Array<{ message: { content: string } }> }).choices[0].message.content, 'hello')
   res = await post(`${r.base}/v1/chat/completions`, { model: 'x', stream: true, messages: [{ role: 'user', content: 'hi' }] })
@@ -90,7 +90,7 @@ test('OpenAI requests pass through, streaming untouched', async () => {
 })
 
 test('falls back to the next upstream on a retryable failure, not on a 400', async () => {
-  let r = await withRouter((_c, n) => (n === 1 ? new Response('busy', { status: 503 }) : completion('from two')))
+  let r = await withGateway((_c, n) => (n === 1 ? new Response('busy', { status: 503 }) : completion('from two')))
   let res = await post(`${r.base}/v1/chat/completions`, { model: 'x', messages: [{ role: 'user', content: 'hi' }] })
   assert.equal(res.status, 200)
   assert.equal(r.calls.length, 2)
@@ -99,22 +99,22 @@ test('falls back to the next upstream on a retryable failure, not on a 400', asy
   assert.equal(r.calls[1].body.model, 'model-two')
   await r.close()
 
-  r = await withRouter(() => Response.json({ error: { message: 'bad tools' } }, { status: 400 }))
+  r = await withGateway(() => Response.json({ error: { message: 'bad tools' } }, { status: 400 }))
   res = await post(`${r.base}/v1/messages`, { model: 'x', max_tokens: 5, messages: [{ role: 'user', content: 'hi' }] })
   assert.equal(res.status, 400)
   assert.deepEqual(await res.json(), { type: 'error', error: { type: 'invalid_request_error', message: 'bad tools' } })
   assert.equal(r.calls.length, 1)
   await r.close()
 
-  // An upstream refusing the router's own key is not the caller's auth problem.
-  r = await withRouter(() => new Response('nope', { status: 401 }))
+  // An upstream refusing the gateway's own key is not the caller's auth problem.
+  r = await withGateway(() => new Response('nope', { status: 401 }))
   res = await post(`${r.base}/v1/chat/completions`, { model: 'x', messages: [{ role: 'user', content: 'hi' }] })
   assert.equal(res.status, 502)
   await r.close()
 })
 
 test('auth token, bad bodies and unknown routes are refused in the caller format', async () => {
-  const r = await withRouter(() => completion('OK'), { authToken: 's3cret' })
+  const r = await withGateway(() => completion('OK'), { authToken: 's3cret' })
   let res = await post(`${r.base}/v1/messages`, { model: 'x', max_tokens: 5, messages: [{ role: 'user', content: 'hi' }] })
   assert.equal(res.status, 401)
   assert.equal(((await res.json()) as { type: string }).type, 'error')
@@ -141,7 +141,7 @@ test('OpenRouter shape: /api/v1 path, fallback models, provider order, usage and
     { baseUrl: 'https://one.example/v1', name: 'One' },
     { baseUrl: 'https://two.example/v1', name: 'Two' },
   ]
-  const r = await withRouter(
+  const r = await withGateway(
     (call) =>
       call.body.model === 'busy/model'
         ? new Response('overloaded', { status: 503 })
@@ -166,7 +166,7 @@ test('OpenRouter shape: /api/v1 path, fallback models, provider order, usage and
   await r.close()
 
   // Streaming with usage.include asks the upstream for the usage block.
-  const r2 = await withRouter(() => new Response(sseOf({ choices: [{ index: 0, delta: { content: 'x' }, finish_reason: 'stop' }] }, '[DONE]')), { upstreams })
+  const r2 = await withGateway(() => new Response(sseOf({ choices: [{ index: 0, delta: { content: 'x' }, finish_reason: 'stop' }] }, '[DONE]')), { upstreams })
   await (await post(`${r2.base}/v1/chat/completions`, { model: 'm', stream: true, usage: { include: true }, messages: [{ role: 'user', content: 'hi' }] })).text()
   assert.deepEqual(r2.calls[0].body.stream_options, { include_usage: true })
   // Preferences that match nothing are refused before any call.
@@ -185,7 +185,7 @@ test('upstream helpers', async () => {
 })
 
 test('Responses request in (Codex CLI), Chat to the upstream, Responses object out', async () => {
-  const r = await withRouter(() => completion('OK'))
+  const r = await withGateway(() => completion('OK'))
   const res = await post(`${r.base}/v1/responses`, {
     model: 'my-model',
     input: [
@@ -211,7 +211,7 @@ test('Responses request in (Codex CLI), Chat to the upstream, Responses object o
 })
 
 test('Responses streaming: usage asked from the upstream, events end with response.completed', async () => {
-  const r = await withRouter(
+  const r = await withGateway(
     () =>
       new Response(
         sseOf(
@@ -235,7 +235,7 @@ test('Responses streaming: usage asked from the upstream, events end with respon
 })
 
 test('Responses errors use the OpenAI error shape', async () => {
-  const r = await withRouter(() => completion('OK'))
+  const r = await withGateway(() => completion('OK'))
   const res = await post(`${r.base}/v1/responses`, { model: 'm', input: 'x', previous_response_id: 'resp_1' })
   assert.equal(res.status, 400)
   const body = (await res.json()) as { error: Obj }
@@ -253,7 +253,7 @@ const brokenCall = () =>
 
 test('tool repair: translated routes by default, logged; /v1/chat/completions only with all; off turns it off', async () => {
   const lines: string[] = []
-  const r = await withRouter(() => brokenCall(), { log: (l) => lines.push(l) })
+  const r = await withGateway(() => brokenCall(), { log: (l) => lines.push(l) })
   const anthropicTools = [{ name: 'Bash', input_schema: BASH_TOOL.function.parameters }]
   const msg = (await (await post(`${r.base}/v1/messages`, { model: 'm', max_tokens: 50, tools: anthropicTools, messages: [{ role: 'user', content: 'ls' }] })).json()) as Obj
   assert.deepEqual((msg.content as Obj[])[0].input, { command: 'ls', timeout: 30 })
@@ -264,20 +264,20 @@ test('tool repair: translated routes by default, logged; /v1/chat/completions on
   assert.doesNotMatch(lines.at(-1) ?? '', /repaired/)
   await r.close()
 
-  const all = await withRouter(() => brokenCall(), { toolRepair: 'all' })
+  const all = await withGateway(() => brokenCall(), { toolRepair: 'all' })
   const fixed = (await (await post(`${all.base}/v1/chat/completions`, { model: 'm', tools: [BASH_TOOL], messages: [{ role: 'user', content: 'ls' }] })).json()) as Obj
   const args = ((((fixed.choices as Obj[])[0].message as Obj).tool_calls as Obj[])[0].function as Obj).arguments
   assert.deepEqual(JSON.parse(args as string), { command: 'ls', timeout: 30 })
   await all.close()
 
-  const off = await withRouter(() => brokenCall(), { toolRepair: 'off' })
+  const off = await withGateway(() => brokenCall(), { toolRepair: 'off' })
   const none = (await (await post(`${off.base}/v1/messages`, { model: 'm', max_tokens: 50, tools: anthropicTools, messages: [{ role: 'user', content: 'ls' }] })).json()) as Obj
   assert.deepEqual((none.content as Obj[])[0].input, {})
   await off.close()
 })
 
 test('tool repair "all" on a streamed OpenAI answer: the call arrives whole and repaired', async () => {
-  const r = await withRouter(
+  const r = await withGateway(
     () =>
       new Response(
         sseOf(

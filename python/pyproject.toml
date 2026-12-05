@@ -10,7 +10,7 @@ readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.10"
 authors = [{ name = "Voight" }]
-keywords = ["llm", "openai", "tool calling", "agents", "claude code", "codex", "evaluation", "router"]
+keywords = ["llm", "openai", "tool calling", "agents", "claude code", "codex", "evaluation", "gateway", "router"]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Environment :: Console",
@@ -19,8 +19,8 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/Voightxyz/router/tree/main/python"
-Source = "https://github.com/Voightxyz/router"
+Homepage = "https://github.com/Voightxyz/gateway/tree/main/python"
+Source = "https://github.com/Voightxyz/gateway"
 
 [project.scripts]
 voight-check = "voight_check.cli:main"

@@ -1,14 +1,14 @@
 # Continue with any model
 
-Continue reads models from `config.yaml`, shared by its VS Code and JetBrains extensions and the `cn` CLI. Add Voight Router as an OpenAI provider and Continue runs on any OpenAI-compatible model: a hosted provider, or your own vLLM, llama.cpp, Ollama or LM Studio.
+Continue reads models from `config.yaml`, shared by its VS Code and JetBrains extensions and the `cn` CLI. Add Voight Gateway as an OpenAI provider and Continue runs on any OpenAI-compatible model: a hosted provider, or your own vLLM, llama.cpp, Ollama or LM Studio.
 
 **Tested:** Continue CLI 1.5.47 with Qwen 3.8 27B. Fixing code until its tests passed, and creating and running a new file, all worked.
 
-## 1. Start the router
+## 1. Start the gateway
 
 ```bash
 export PROVIDER_API_KEY=...
-npx @voightxyz/router \
+npx @voightxyz/gateway \
   --upstream https://api.your-provider.com/v1 \
   --api-key-env PROVIDER_API_KEY \
   --model your-model-id
@@ -35,7 +35,7 @@ models:
       maxTokens: 16384
 ```
 
-`capabilities: [tool_use]` tells Continue the model can call tools, which agent mode needs. `apiKey` can be any value unless the router runs with `--auth-token-env`; then use that token.
+`capabilities: [tool_use]` tells Continue the model can call tools, which agent mode needs. `apiKey` can be any value unless the gateway runs with `--auth-token-env`; then use that token.
 
 ## 3. Run it
 

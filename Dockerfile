@@ -1,7 +1,7 @@
-# Voight Router as a container: the same engine as `npx @voightxyz/router`,
+# Voight Gateway as a container: the same engine as `npx @voightxyz/gateway`,
 # without installing Node. Built from this repository's source.
 #
-#   docker run --rm -p 4000:4000 -e PROVIDER_API_KEY=... ghcr.io/voightxyz/router \
+#   docker run --rm -p 4000:4000 -e PROVIDER_API_KEY=... ghcr.io/voightxyz/gateway \
 #     --upstream https://api.your-provider.com/v1 --api-key-env PROVIDER_API_KEY --model your-model-id
 
 FROM node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS build
@@ -12,9 +12,9 @@ COPY src ./src
 RUN npm run build
 
 FROM node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
-LABEL org.opencontainers.image.title="Voight Router" \
-      org.opencontainers.image.description="Open-source LLM router: any agent or app that speaks the OpenAI or Anthropic API, on any OpenAI-compatible model" \
-      org.opencontainers.image.source="https://github.com/Voightxyz/router" \
+LABEL org.opencontainers.image.title="Voight Gateway" \
+      org.opencontainers.image.description="Open-source AI gateway: any agent or app that speaks the OpenAI or Anthropic API, on any OpenAI-compatible model" \
+      org.opencontainers.image.source="https://github.com/Voightxyz/gateway" \
       org.opencontainers.image.licenses="Apache-2.0"
 ENV NODE_ENV=production
 WORKDIR /app

@@ -1,14 +1,14 @@
 # Cline with any model
 
-Cline's "OpenAI Compatible" provider works with Voight Router, in VS Code, JetBrains and the Cline CLI. The router adds fallback across upstreams, and the same setup works for a hosted provider or your own vLLM, llama.cpp, Ollama or LM Studio.
+Cline's "OpenAI Compatible" provider works with Voight Gateway, in VS Code, JetBrains and the Cline CLI. The gateway adds fallback across upstreams, and the same setup works for a hosted provider or your own vLLM, llama.cpp, Ollama or LM Studio.
 
 **Tested:** Cline CLI 3.0.76 with Qwen 3.8 27B. Fixing code until its tests passed, and creating and running a new file, all worked. The CLI shares its agent core and provider settings with the editor extensions.
 
-## 1. Start the router
+## 1. Start the gateway
 
 ```bash
 export PROVIDER_API_KEY=...
-npx @voightxyz/router \
+npx @voightxyz/gateway \
   --upstream https://api.your-provider.com/v1 \
   --api-key-env PROVIDER_API_KEY \
   --model your-model-id
@@ -22,7 +22,7 @@ Open Cline's settings and set:
 |---|---|
 | API Provider | OpenAI Compatible |
 | Base URL | `http://127.0.0.1:4000/v1` |
-| API Key | any text, or the router's token if it runs with `--auth-token-env` |
+| API Key | any text, or the gateway's token if it runs with `--auth-token-env` |
 | Model ID | `your-model-id` |
 
 Under the model settings, set the context window to your model's real size.

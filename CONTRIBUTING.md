@@ -27,7 +27,7 @@ CI runs the same four steps on Node 20, 22 and 24 for every pull request.
 | `src/sse.ts` | Line-by-line rewriter for upstream streams |
 | `src/upstream.ts` | Calls to upstreams and fallback between them |
 | `src/server.ts` | The HTTP gateway: routes, auth token, errors |
-| `src/cli.ts` | The `voight-router` command |
+| `src/cli.ts` | The `voight-gateway` command |
 | `test/` | One test file per module, run with the Node test runner |
 | `docs/guides/` | Tested setup guides, one per agent |
 
@@ -42,11 +42,11 @@ The translation modules are pure: no I/O, so they can be tested and imported on 
 
 ## Adding a guide for an agent
 
-A guide is only added after the agent was run end to end through the router.
+A guide is only added after the agent was run end to end through the gateway.
 
-1. Start the router in front of a model that handles tool calls well.
+1. Start the gateway in front of a model that handles tool calls well.
 2. Point the agent at it and give it a real task: fix code until its tests pass, and create and run a new file. Check the result yourself (run the tests), not only what the agent reports.
-3. Write `docs/guides/<agent>.md` with the structure the other guides use: a **Tested** line with the agent's version and the model, "Start the router", the agent's configuration, how to run it, and notes or troubleshooting for what you found.
+3. Write `docs/guides/<agent>.md` with the structure the other guides use: a **Tested** line with the agent's version and the model, "Start the gateway", the agent's configuration, how to run it, and notes or troubleshooting for what you found.
 4. Add the agent to the table in [docs/guides/README.md](docs/guides/README.md) and to "Works with" in the main README.
 
 If the agent does not work, open an issue with what you saw instead: that is useful too.

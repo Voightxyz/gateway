@@ -1,8 +1,15 @@
 # Changelog
 
-All notable changes to `@voightxyz/router`. Versions follow [semantic versioning](https://semver.org/).
+All notable changes to `@voightxyz/gateway`. Versions follow [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 0.1.4 (2026-12-05)
+
+### Changed
+
+- **Renamed from `@voightxyz/router` to `@voightxyz/gateway`** (Voight Router is now Voight Gateway). Nothing breaks: the `voight-router` command stays as an alias of `voight-gateway`, the `VOIGHT_ROUTER_*` variables still work next to the new `VOIGHT_GATEWAY_*` ones, and `createRouterHandler`, `startRouter` and `RouterOptions` are still exported next to `createGatewayHandler`, `startGateway` and `GatewayOptions`.
+- The container image moves to `ghcr.io/voightxyz/gateway` and the release binaries to `voight-gateway-<os>-<arch>`.
+- The health check and `/` report `service: "voight-gateway"`; `/v1/models` lists models as `owned_by: "voight-gateway"`.
+- The container base image, the CI actions and the Python build tools are pinned by digest or hash.
 
 ### Added
 
@@ -11,10 +18,6 @@ All notable changes to `@voightxyz/router`. Versions follow [semantic versioning
 - CodeQL analysis of the engine, the Python checker and the workflows.
 - Dependabot version updates: monthly, grouped, only versions public for at least 14 days.
 
-### Changed
-
-- The container base image, the CI actions and the Python build tools are pinned by digest or hash.
-
 ## 0.1.3 (2026-11-29)
 
 ### Added
@@ -22,7 +25,7 @@ All notable changes to `@voightxyz/router`. Versions follow [semantic versioning
 - **Prompt caching.** `--cache-control keep` (library: `anthropicToOpenAI(body, { keepCacheControl: true })`) passes Claude Code's `cache_control` markers on to upstreams that read them, as `{"type": "ephemeral"}` on the OpenAI text parts of the marked system, text and tool-result blocks, at most 4. Default unchanged: dropped.
 - Cached prompt tokens reported by the upstream (OpenAI's `cached_tokens` or DeepSeek's `prompt_cache_hit_tokens`) come back to Anthropic callers as `cache_read_input_tokens`, with `input_tokens` counting the rest, as Anthropic does. `anthropicUsageOf` is exported.
 
-- **Container image** `ghcr.io/voightxyz/router` (linux/amd64 and linux/arm64), built from this repository on every release, running as a non-root user with a health check.
+- **Container image** `ghcr.io/voightxyz/gateway` (linux/amd64 and linux/arm64), built from this repository on every release, running as a non-root user with a health check.
 - **Single-file binaries** for Linux (x64, arm64), macOS (arm64, x64) and Windows (x64) on every release, built with Node's single executable applications. Not signed by Apple or Microsoft. `npm run build:binary` builds one for the current machine.
 - Every release carries `SHA256SUMS`, a CycloneDX SBOM and build provenance attestations for the binaries and the image.
 - OpenSSF Scorecard analysis, with its badge in the README.
@@ -58,5 +61,5 @@ First release.
 - Anthropic Messages (`POST /v1/messages`) translated to OpenAI Chat Completions and back, so Claude Code and the Anthropic SDKs work with any OpenAI-compatible model. Streaming, tool calls, images and tool errors included.
 - OpenAI Chat Completions passthrough (`POST /v1/chat/completions`), `GET /v1/models` and `GET /health`.
 - Fallback across several upstreams.
-- `voight-router` command (`npx @voightxyz/router`) and a library export with the translation functions and the gateway handler.
+- `voight-gateway` command (`npx @voightxyz/gateway`) and a library export with the translation functions and the gateway handler.
 - Binds to `127.0.0.1` by default; optional client token with `--auth-token-env`; upstream keys only from environment variables.

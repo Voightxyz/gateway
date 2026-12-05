@@ -1,6 +1,6 @@
 # Guides: coding agents with any model
 
-Each guide sets up one coding agent to run through Voight Router, so it can use any OpenAI-compatible model: a hosted provider, or your own vLLM, llama.cpp, Ollama or LM Studio. Every guide was tested end to end with the version it names: writing and editing files, running commands, and fixing code until its tests passed.
+Each guide sets up one coding agent to run through Voight Gateway, so it can use any OpenAI-compatible model: a hosted provider, or your own vLLM, llama.cpp, Ollama or LM Studio. Every guide was tested end to end with the version it names: writing and editing files, running commands, and fixing code until its tests passed.
 
 | Agent | Format it speaks | Guide |
 |---|---|---|
@@ -17,13 +17,13 @@ Each guide sets up one coding agent to run through Voight Router, so it can use 
 | Pi | OpenAI Chat Completions | [pi.md](pi.md) |
 | Roo Code | OpenAI Chat Completions | [roo-code.md](roo-code.md) |
 
-## Start the router
+## Start the gateway
 
 Every guide starts the same way. Keys are read from environment variables, never from arguments:
 
 ```bash
 export PROVIDER_API_KEY=...
-npx @voightxyz/router \
+npx @voightxyz/gateway \
   --upstream https://api.your-provider.com/v1 \
   --api-key-env PROVIDER_API_KEY \
   --model your-model-id

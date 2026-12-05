@@ -1,6 +1,6 @@
 # Format translation
 
-Voight Router sends every call to the model as OpenAI Chat Completions, the format almost every model server speaks. Callers that speak another format are translated on the way in, and the answer is translated back to their format on the way out.
+Voight Gateway sends every call to the model as OpenAI Chat Completions, the format almost every model server speaks. Callers that speak another format are translated on the way in, and the answer is translated back to their format on the way out.
 
 ## Anthropic Messages
 
@@ -45,4 +45,4 @@ On the way back, the stream carries the events Codex and the OpenAI SDKs read: `
 
 ## Where it runs
 
-The translation layer runs in production in the hosted Voight Router and was tested with real sessions of Claude Code and Codex CLI: writing, editing and reading files, running commands, parallel tool calls and failing tools.
+The translation layer runs in production in the hosted Voight Gateway and was tested with real sessions of Claude Code and Codex CLI: writing, editing and reading files, running commands, parallel tool calls and failing tools.

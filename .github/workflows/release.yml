@@ -51,7 +51,7 @@ jobs:
         shell: bash
         run: |
           cd bin
-          f=$(ls voight-router-* | head -1)
+          f=$(ls voight-gateway-* | head -1)
           if [[ "$f" == *.exe ]]; then 7z a -bd "${f%.exe}.zip" "$f" >/dev/null; out="${f%.exe}.zip"; else tar -czf "$f.tar.gz" "$f"; out="$f.tar.gz"; fi
           echo "ASSET=bin/$out" >> "$GITHUB_ENV"
       - id: attest
@@ -83,16 +83,16 @@ jobs:
           node-version: 22
       - run: npm ci
       - name: SBOM (CycloneDX, runtime dependencies only)
-        run: npm sbom --sbom-format cyclonedx --omit dev > voight-router-sbom.cdx.json
+        run: npm sbom --sbom-format cyclonedx --omit dev > voight-gateway-sbom.cdx.json
       - name: Checksums of every release asset
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir assets
-          gh release download "$TAG" --dir assets --pattern 'voight-router-*'
-          cp voight-router-sbom.cdx.json assets/
-          (cd assets && sha256sum voight-router-* > SHA256SUMS)
-          gh release upload "$TAG" voight-router-sbom.cdx.json assets/SHA256SUMS --clobber
+          gh release download "$TAG" --dir assets --pattern 'voight-gateway-*'
+          cp voight-gateway-sbom.cdx.json assets/
+          (cd assets && sha256sum voight-gateway-* > SHA256SUMS)
+          gh release upload "$TAG" voight-gateway-sbom.cdx.json assets/SHA256SUMS --clobber
 
   container:
     name: Container image
@@ -116,7 +116,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ghcr.io/voightxyz/router
+          images: ghcr.io/voightxyz/gateway
           tags: |
             type=semver,pattern={{version}},value=${{ env.TAG }}
             type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }}
@@ -133,6 +133,6 @@ jobs:
           provenance: mode=max
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-name: ghcr.io/voightxyz/router
+          subject-name: ghcr.io/voightxyz/gateway
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true

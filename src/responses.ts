@@ -6,7 +6,7 @@ import { readUsage, type Usage } from './usage.js'
  * OpenAI Responses API ↔ OpenAI Chat Completions. Pure: no I/O.
  *
  * Codex CLI and the OpenAI SDKs' `responses.create` speak the Responses API.
- * The router speaks Chat Completions to every upstream, so the request is
+ * The gateway speaks Chat Completions to every upstream, so the request is
  * translated on the way in and the answer is translated back, streaming and
  * tool calls included. Token counts come from the upstream's own usage block.
  *
@@ -302,7 +302,7 @@ export function responsesToOpenAI(body: Obj): TranslatedResponsesRequest {
       continue
     }
     if (type === 'item_reference') {
-      return fail(`${where}: item references need stored responses, which this router does not keep. Send the items themselves.`, where)
+      return fail(`${where}: item references need stored responses, which this gateway does not keep. Send the items themselves.`, where)
     }
     // reasoning, hosted tool calls, compaction markers...: nothing an upstream can use.
   }

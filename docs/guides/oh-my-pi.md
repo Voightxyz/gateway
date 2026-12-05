@@ -1,14 +1,14 @@
 # Oh My Pi with any model
 
-Oh My Pi (`omp`) adds custom providers through a `models.yml` file. Point one at Voight Router and it runs on any OpenAI-compatible model: a hosted provider, or your own vLLM, llama.cpp, Ollama or LM Studio.
+Oh My Pi (`omp`) adds custom providers through a `models.yml` file. Point one at Voight Gateway and it runs on any OpenAI-compatible model: a hosted provider, or your own vLLM, llama.cpp, Ollama or LM Studio.
 
 **Tested:** Oh My Pi 19.2.1 with Qwen 3.8 27B. Fixing code until its tests passed, and creating and running a new file, all worked.
 
-## 1. Start the router
+## 1. Start the gateway
 
 ```bash
 export PROVIDER_API_KEY=...
-npx @voightxyz/router \
+npx @voightxyz/gateway \
   --upstream https://api.your-provider.com/v1 \
   --api-key-env PROVIDER_API_KEY \
   --model your-model-id
@@ -31,7 +31,7 @@ providers:
         maxTokens: 16384
 ```
 
-`apiKey` can be any value unless the router runs with `--auth-token-env`; then use that token. To make it the default model, add it to `~/.omp/agent/config.yml`:
+`apiKey` can be any value unless the gateway runs with `--auth-token-env`; then use that token. To make it the default model, add it to `~/.omp/agent/config.yml`:
 
 ```yaml
 modelRoles:
