@@ -236,11 +236,19 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 [Voight](https://voight.xyz/router), the verified marketplace for AI models, runs this same engine behind a single Voight key: open models from verified providers, one balance, a monthly limit per key and every call with its exact cost. Get a key at [dashboard.voight.xyz/router](https://dashboard.voight.xyz/router).
 
-To open the coding agent you already use on it, with no key to copy, use the [voight launcher](cli/README.md):
+To open the coding agent you already use on it, with no key to copy, use [voight](https://github.com/Voightxyz/cli):
 
 ```bash
 curl -fsSL https://voight.xyz/install | sh
 ```
+
+On Windows (PowerShell):
+
+```powershell
+irm https://voight.xyz/install.ps1 | iex
+```
+
+Then:
 
 ```bash
 voight run
