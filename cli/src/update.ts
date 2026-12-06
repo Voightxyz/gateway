@@ -57,9 +57,16 @@ export async function latestVersion(fetchImpl: Fetch = fetch, timeoutMs = 10_000
 }
 
 export function assetName(platform: NodeJS.Platform = process.platform, arch: string = process.arch): string | null {
+  // Windows on ARM runs the x64 build.
+  if (platform === 'win32') return arch === 'x64' || arch === 'arm64' ? 'voight-windows-x64.zip' : null
   const os = platform === 'darwin' ? 'macos' : platform === 'linux' ? 'linux' : null
   const cpu = arch === 'arm64' ? 'arm64' : arch === 'x64' ? 'x64' : null
   return os && cpu ? `voight-${os}-${cpu}.tar.gz` : null
+}
+
+export const INSTALL_HINT = {
+  unix: 'curl -fsSL https://voight.xyz/install | sh',
+  windows: 'irm https://voight.xyz/install.ps1 | iex',
 }
 
 /** The hash for `asset` in a `sha256sum` listing ("<hash>  <file>"). */
@@ -79,13 +86,15 @@ export type UpdateDeps = {
   /** The running binary, replaced in place. */
   execPath?: string
   isBinary?: boolean
+  platform?: NodeJS.Platform
 }
 
 /** voight update: download, verify and swap in the latest binary. */
 export async function selfUpdate(d: UpdateDeps): Promise<number> {
   const isBinary = d.isBinary ?? safeIsSea()
+  const platform = d.platform ?? process.platform
   if (!isBinary) {
-    d.out.write('This copy of voight runs on Node, not as the installed binary. Update it the way you installed it, or install the binary with:\n  curl -fsSL https://voight.xyz/install | sh\n')
+    d.out.write(`This copy of voight runs on Node, not as the installed binary. Update it the way you installed it, or install the binary with:\n  ${platform === 'win32' ? INSTALL_HINT.windows : INSTALL_HINT.unix}\n`)
     return 1
   }
   const latest = d.env.VOIGHT_VERSION?.replace(/^v/, '') || (await latestVersion(d.fetch))
@@ -101,7 +110,7 @@ export async function selfUpdate(d: UpdateDeps): Promise<number> {
     d.out.write(`voight ${d.version} is the latest version.\n`)
     return 0
   }
-  const asset = assetName()
+  const asset = assetName(platform)
   if (!asset) {
     d.out.write(`No voight binary for ${process.platform}-${process.arch} yet.\n`)
     return 1
@@ -118,10 +127,23 @@ export async function selfUpdate(d: UpdateDeps): Promise<number> {
     if (!expected || expected !== actual) throw new Error(`checksum mismatch for ${asset}: the download is not the published file`)
     writeFileSync(join(work, asset), archive)
     await untar(join(work, asset), work)
-    const fresh = join(work, 'voight')
+    const fresh = join(work, platform === 'win32' ? 'voight.exe' : 'voight')
     if (!statSync(fresh, { throwIfNoEntry: false })?.isFile()) throw new Error('the archive does not hold the voight binary')
-    chmodSync(fresh, 0o755)
-    renameSync(fresh, target)
+    if (platform === 'win32') {
+      // A running .exe cannot be overwritten, but it can be renamed: set it aside (removed on the next run).
+      const old = `${target}.old`
+      rmSync(old, { force: true })
+      renameSync(target, old)
+      try {
+        renameSync(fresh, target)
+      } catch (err) {
+        renameSync(old, target)
+        throw err
+      }
+    } else {
+      chmodSync(fresh, 0o755)
+      renameSync(fresh, target)
+    }
     d.out.write(`Updated to voight ${latest}.\n`)
     return 0
   } catch (err) {
@@ -138,9 +160,10 @@ async function download(fetchImpl: Fetch, url: string): Promise<Buffer> {
   return Buffer.from(await res.arrayBuffer())
 }
 
+/** tar.gz on macOS/Linux; on Windows the built-in tar.exe (bsdtar) also reads .zip. */
 function untar(file: string, dir: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    execFile('tar', ['-xzf', file, '-C', dir], (err) => (err ? reject(new Error(`could not unpack the archive: ${err.message}`)) : resolve()))
+    execFile('tar', ['-xf', file, '-C', dir], (err) => (err ? reject(new Error(`could not unpack the archive: ${err.message}`)) : resolve()))
   })
 }
 

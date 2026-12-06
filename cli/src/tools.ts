@@ -13,16 +13,46 @@ export type Tool = {
   name: string
   /** The executable looked up on PATH. */
   command: string
-  /** The tool's own documented install command. */
-  install: string
+  /** The tool's own documented install commands: macOS/Linux, and Windows (PowerShell). */
+  install: { unix: string; windows: string }
   aliases: string[]
 }
 
 export const TOOLS: readonly Tool[] = [
-  { id: 'claude', name: 'Claude Code', command: 'claude', install: 'curl -fsSL https://claude.ai/install.sh | bash', aliases: ['claude-code', 'claudecode'] },
-  { id: 'codex', name: 'Codex', command: 'codex', install: 'npm install -g @openai/codex', aliases: ['codex-cli'] },
-  { id: 'opencode', name: 'OpenCode', command: 'opencode', install: 'curl -fsSL https://opencode.ai/install | bash', aliases: ['open-code'] },
+  {
+    id: 'claude',
+    name: 'Claude Code',
+    command: 'claude',
+    install: { unix: 'curl -fsSL https://claude.ai/install.sh | bash', windows: 'irm https://claude.ai/install.ps1 | iex' },
+    aliases: ['claude-code', 'claudecode'],
+  },
+  {
+    id: 'codex',
+    name: 'Codex',
+    command: 'codex',
+    install: { unix: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh', windows: 'irm https://chatgpt.com/codex/install.ps1 | iex' },
+    aliases: ['codex-cli'],
+  },
+  {
+    id: 'opencode',
+    name: 'OpenCode',
+    command: 'opencode',
+    install: { unix: 'curl -fsSL https://opencode.ai/v2/install | bash', windows: 'npm install -g @opencode/cli' },
+    aliases: ['open-code'],
+  },
 ]
+
+export function installCommand(tool: Tool, platform: NodeJS.Platform = process.platform): string {
+  return platform === 'win32' ? tool.install.windows : tool.install.unix
+}
+
+/** Tools whose launch depends on their version (`<tool> --version` is read first). */
+export const VERSION_SENSITIVE: readonly ToolId[] = ['opencode']
+
+export function majorVersion(text: string | null | undefined): number | null {
+  const m = /(\d+)\.\d+\.\d+/.exec(text ?? '')
+  return m ? Number(m[1]) : null
+}
 
 export function findTool(name: string): Tool | undefined {
   const n = name.trim().toLowerCase()
@@ -36,6 +66,8 @@ export type LaunchContext = {
   model: Model
   /** Arguments for the tool itself, passed through untouched. */
   args: string[]
+  /** What `<tool> --version` printed, for tools in VERSION_SENSITIVE. */
+  toolVersion?: string | null
 }
 
 export type LaunchPlan = {
@@ -101,7 +133,7 @@ function planCodex({ base, key, model, args }: LaunchContext): LaunchPlan {
   return { args: [...overrides, ...args], env: { [KEY_VAR]: key }, unset: [] }
 }
 
-function planOpenCode({ base, key, model, args }: LaunchContext): LaunchPlan {
+function planOpenCode({ base, key, model, args, toolVersion }: LaunchContext): LaunchPlan {
   const limit = model.contextLength ? { limit: { context: model.contextLength, output: model.maxOutput ?? 8192 } } : {}
   const config = {
     $schema: 'https://opencode.ai/config.json',
@@ -115,7 +147,11 @@ function planOpenCode({ base, key, model, args }: LaunchContext): LaunchPlan {
     },
     model: `voight/${model.id}`,
   }
-  return { args: [...args], env: { [KEY_VAR]: key, OPENCODE_CONFIG_CONTENT: JSON.stringify(config) }, unset: [] }
+  // OpenCode 2 talks to a background service that outlives the session (it would keep Voight's
+  // config and key). The global --standalone runs a private server that closes with the session.
+  const chosenServer = args.some((a) => a === '--standalone' || a === '--server' || a.startsWith('--server='))
+  const standalone = (majorVersion(toolVersion) ?? 0) >= 2 && !chosenServer
+  return { args: standalone ? ['--standalone', ...args] : [...args], env: { [KEY_VAR]: key, OPENCODE_CONFIG_CONTENT: JSON.stringify(config) }, unset: [] }
 }
 
 /** A TOML basic string. JSON string escapes are valid TOML escapes. */

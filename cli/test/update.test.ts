@@ -37,7 +37,9 @@ test('latest launcher release: skips drafts, prereleases and gateway releases', 
 test('asset names and checksum lines', () => {
   assert.equal(assetName('darwin', 'arm64'), 'voight-macos-arm64.tar.gz')
   assert.equal(assetName('linux', 'x64'), 'voight-linux-x64.tar.gz')
-  assert.equal(assetName('win32', 'x64'), null)
+  assert.equal(assetName('win32', 'x64'), 'voight-windows-x64.zip')
+  assert.equal(assetName('win32', 'arm64'), 'voight-windows-x64.zip')
+  assert.equal(assetName('win32', 'ia32'), null)
   const sums = `${'a'.repeat(64)}  voight-linux-x64.tar.gz\n${'b'.repeat(64)} *voight-macos-arm64.tar.gz\n`
   assert.equal(checksumFor(sums, 'voight-linux-x64.tar.gz'), 'a'.repeat(64))
   assert.equal(checksumFor(sums, 'voight-macos-arm64.tar.gz'), 'b'.repeat(64))
@@ -201,4 +203,32 @@ test('install.sh: says "voight run" when the folder is already on PATH', { skip:
   } finally {
     server.close()
   }
+})
+
+test('voight update on Windows: the running exe is set aside as .old, the new one takes its place', { skip: process.platform === 'win32' }, async () => {
+  const dir = tmp()
+  const stage = join(dir, 'stage')
+  execFileSync('mkdir', ['-p', stage])
+  writeFileSync(join(stage, 'voight.exe'), 'new-exe')
+  const zip = join(dir, 'voight-windows-x64.zip')
+  execFileSync('tar', ['-a', '-cf', zip, '-C', stage, 'voight.exe'])
+  const bytes = readFileSync(zip)
+  const { server, url } = await serve({ '/voight-v0.1.10/voight-windows-x64.zip': bytes, '/voight-v0.1.10/SHA256SUMS': `${sha(bytes)}  voight-windows-x64.zip\n` })
+  try {
+    const target = join(dir, 'voight.exe')
+    writeFileSync(target, 'old-exe')
+    const o = out()
+    const code = await selfUpdate({ env: { VOIGHT_DOWNLOAD_URL: url, VOIGHT_VERSION: '0.1.10' }, fetch, out: o.stream, version: '0.1.0', execPath: target, isBinary: true, platform: 'win32' })
+    assert.equal(code, 0, o.text())
+    assert.equal(readFileSync(target, 'utf8'), 'new-exe')
+    assert.equal(readFileSync(`${target}.old`, 'utf8'), 'old-exe')
+  } finally {
+    server.close()
+  }
+})
+
+test('not the binary on Windows: points to the PowerShell installer', async () => {
+  const o = out()
+  assert.equal(await selfUpdate({ env: {}, fetch: releasesFetch(RELEASES), out: o.stream, version: '0.1.0', isBinary: false, platform: 'win32' }), 1)
+  assert.match(o.text(), /irm https:\/\/voight\.xyz\/install\.ps1 \| iex/)
 })

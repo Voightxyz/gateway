@@ -8,7 +8,8 @@ import { parseArgs, UsageError } from '../src/args.js'
 import { configDir, deleteKey, readKey, readState, saveKey, writeState } from '../src/config.js'
 import { contextLabel, DEFAULT_GATEWAY, gatewayUrl, parseModels, priceLabel, type Model } from '../src/gateway.js'
 import { main, spawnTool, type Deps } from '../src/main.js'
-import { childEnv, findTool, planLaunch, TOOLS } from '../src/tools.js'
+import { childEnv, findTool, installCommand, majorVersion, planLaunch, TOOLS } from '../src/tools.js'
+import { cmdInvocation, escapeArgument, escapeCommand, needsCmd } from '../src/winspawn.js'
 import { findExecutable } from '../src/which.js'
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'voight-cli-'))
@@ -211,6 +212,9 @@ function harness(over: Partial<Deps> & { keyOk?: boolean; models?: unknown } = {
       return 0
     },
     login: async () => 'vk_from_browser',
+    isBinary: () => false,
+    platform: 'darwin',
+    toolVersion: async () => null,
     ...over,
   }
   return { deps, dir, spawned, requests, out: () => stdout, err: () => stderr }
@@ -237,7 +241,7 @@ test('run: a missing tool shows its own install command and opens nothing', asyn
   assert.equal(await main(['run', 'opencode'], h.deps), 1)
   assert.equal(h.spawned.length, 0)
   assert.match(h.err(), /OpenCode is not installed/)
-  assert.match(h.err(), /opencode\.ai\/install/)
+  assert.match(h.err(), /opencode\.ai\/v2\/install/)
 })
 
 test('run: without a key and without a terminal, explains instead of hanging', async () => {
@@ -292,4 +296,61 @@ test('spawnTool: returns the tool exit code', { skip: process.platform === 'win3
   const out = join(dir, 'env.txt')
   assert.equal(await spawnTool('/bin/sh', ['-c', `printf %s "$VOIGHT_API_KEY" > "${out}"`], { ...process.env, VOIGHT_API_KEY: 'vk_child' }), 0)
   assert.equal(readFileSync(out, 'utf8'), 'vk_child')
+})
+
+// ── Windows and tool versions ───────────────────────────────────────────
+
+test('install commands follow the platform', () => {
+  const codex = findTool('codex')!
+  assert.equal(installCommand(codex, 'win32'), 'irm https://chatgpt.com/codex/install.ps1 | iex')
+  assert.equal(installCommand(codex, 'linux'), 'curl -fsSL https://chatgpt.com/codex/install.sh | sh')
+  for (const t of TOOLS) {
+    assert.ok(t.install.unix && t.install.windows, t.id)
+  }
+})
+
+test('run on Windows shows the Windows install command', async () => {
+  const h = harness({ env: { VOIGHT_API_KEY: 'vk' }, findExecutable: () => null, platform: 'win32' })
+  assert.equal(await main(['run', 'claude'], h.deps), 1)
+  assert.match(h.err(), /irm https:\/\/claude\.ai\/install\.ps1 \| iex/)
+})
+
+test('OpenCode 2 gets --standalone (no background service outliving the session); OpenCode 1 does not', () => {
+  const v2 = planLaunch('opencode', { ...ctx, args: ['run', 'hi'], toolVersion: 'opencode v2.4.5' })
+  assert.deepEqual(v2.args, ['--standalone', 'run', 'hi'])
+  assert.deepEqual(planLaunch('opencode', { ...ctx, args: [], toolVersion: 'opencode v2.4.5' }).args, ['--standalone'])
+  assert.deepEqual(planLaunch('opencode', { ...ctx, args: ['--server', 'http://x'], toolVersion: '2.0.0' }).args, ['--server', 'http://x'])
+  assert.deepEqual(planLaunch('opencode', { ...ctx, args: ['run', 'hi'], toolVersion: '1.19.6' }).args, ['run', 'hi'])
+  assert.deepEqual(planLaunch('opencode', { ...ctx, args: [], toolVersion: null }).args, [])
+  assert.equal(majorVersion('opencode v2.4.5'), 2)
+  assert.equal(majorVersion('codex-cli 0.174.0'), 0)
+  assert.equal(majorVersion('nonsense'), null)
+})
+
+test('run reads the version only of version-sensitive tools', async () => {
+  const asked: string[] = []
+  const h = harness({ env: { VOIGHT_API_KEY: 'vk' }, toolVersion: async (p) => (asked.push(p), 'opencode v2.4.5') })
+  assert.equal(await main(['run', 'opencode', 'run', 'hi'], h.deps), 0)
+  assert.equal(await main(['run', 'codex'], h.deps), 0)
+  assert.deepEqual(asked, ['/usr/local/bin/opencode'])
+  assert.deepEqual(h.spawned[0]!.args, ['--standalone', 'run', 'hi'])
+})
+
+test('findExecutable on Windows tries PATHEXT (codex.CMD)', () => {
+  const dir = tmp()
+  writeFileSync(join(dir, 'codex.CMD'), '@echo off\r\n')
+  assert.equal(findExecutable('codex', { Path: dir, PATHEXT: '.COM;.EXE;.BAT;.CMD' }, 'win32'), join(dir, 'codex.CMD'))
+  assert.equal(findExecutable('claude', { Path: dir }, 'win32'), null)
+})
+
+test('cmd.exe escaping (cross-spawn rules): quotes, spaces and metacharacters survive both parses', () => {
+  assert.equal(escapeArgument('plain', false), '^"plain^"')
+  assert.equal(escapeArgument('model_provider="voight"', false), '^"model_provider=\\^"voight\\^"^"')
+  assert.equal(escapeArgument('a&b|c', false), '^"a^&b^|c^"')
+  assert.equal(escapeArgument('trailing\\', false), '^"trailing\\\\^"')
+  assert.equal(escapeArgument('%PATH%'), '^^^"^^^%PATH^^^%^^^"')
+  assert.equal(escapeCommand('C:\\Program Files\\nodejs\\codex.cmd'), 'C:\\Program^ Files\\nodejs\\codex.cmd')
+  assert.deepEqual(cmdInvocation('C:\\x\\codex.cmd', ['exec']).slice(0, 3), ['/d', '/s', '/c'])
+  assert.equal(needsCmd('C:\\x\\codex.CMD'), true)
+  assert.equal(needsCmd('C:\\x\\claude.exe'), false)
 })

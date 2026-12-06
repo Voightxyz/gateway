@@ -1,14 +1,16 @@
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
+import { rmSync } from 'node:fs'
 import { constants } from 'node:os'
 import { parseArgs, UsageError, type Command } from './args.js'
 import { configDir, deleteKey, readKey, readState, saveKey, writeState, type Env } from './config.js'
 import { checkKey, contextLabel, DEFAULT_GATEWAY, fetchModels, gatewayUrl, GatewayError, priceLabel, type Fetch, type Model } from './gateway.js'
 import { browserLogin, type LoginContext } from './login.js'
-import { childEnv, findTool, planLaunch, TOOLS, type Tool } from './tools.js'
+import { childEnv, findTool, installCommand, planLaunch, TOOLS, VERSION_SENSITIVE, type Tool } from './tools.js'
 import { Cancelled, select, style, type Choice } from './ui.js'
 import { checkForUpdate, isInstalledBinary, selfUpdate } from './update.js'
 import { VERSION } from './version.js'
 import { findExecutable } from './which.js'
+import { cmdInvocation, needsCmd } from './winspawn.js'
 
 export type Deps = {
   env: Env
@@ -23,6 +25,9 @@ export type Deps = {
   /** True when running as the installed binary (update checks only make sense there). */
   isBinary: () => boolean
   now: () => number
+  platform: NodeJS.Platform
+  /** What `<tool> --version` prints, or null. */
+  toolVersion: (path: string) => Promise<string | null>
 }
 
 export function defaultDeps(): Deps {
@@ -38,12 +43,15 @@ export function defaultDeps(): Deps {
     login: browserLogin,
     isBinary: isInstalledBinary,
     now: Date.now,
+    platform: process.platform,
+    toolVersion: readToolVersion,
   }
 }
 
 export async function main(argv: string[], deps: Partial<Deps> = {}): Promise<number> {
   const d: Deps = { ...defaultDeps(), ...deps }
   const s = style(d.stderr)
+  if (d.platform === 'win32' && d.isBinary()) cleanUpOldBinary()
   try {
     const cmd = parseArgs(argv)
     switch (cmd.name) {
@@ -59,7 +67,7 @@ export async function main(argv: string[], deps: Partial<Deps> = {}): Promise<nu
       case 'logout':
         return logout(d)
       case 'update':
-        return await selfUpdate({ env: d.env, fetch: d.fetch, out: d.stderr, version: VERSION, isBinary: d.isBinary() })
+        return await selfUpdate({ env: d.env, fetch: d.fetch, out: d.stderr, version: VERSION, isBinary: d.isBinary(), platform: d.platform })
       case 'run':
         return await run(cmd, d)
     }
@@ -93,7 +101,7 @@ async function run(cmd: Extract<Command, { name: 'run' }>, d: Deps): Promise<num
   const tool = cmd.tool ? knownTool(cmd.tool) : await chooseTool(d)
   const path = d.findExecutable(tool.command)
   if (!path) {
-    d.stderr.write(`${s.warn(`${tool.name} is not installed.`)} Install it with:\n\n  ${tool.install}\n\nThen run ${s.bold(`voight run ${tool.id}`)} again.\n`)
+    d.stderr.write(`${s.warn(`${tool.name} is not installed.`)} Install it with:\n\n  ${installCommand(tool, d.platform)}\n\nThen run ${s.bold(`voight run ${tool.id}`)} again.\n`)
     return 1
   }
 
@@ -117,7 +125,8 @@ async function run(cmd: Extract<Command, { name: 'run' }>, d: Deps): Promise<num
   writeState(d.configDir, { lastModel: model.id })
 
   // 5. Open the tool, with Voight for this session only.
-  const plan = planLaunch(tool.id, { base, key: key.key, model, args: cmd.toolArgs })
+  const toolVersion = VERSION_SENSITIVE.includes(tool.id) ? await d.toolVersion(path) : null
+  const plan = planLaunch(tool.id, { base, key: key.key, model, args: cmd.toolArgs, toolVersion })
   if (update.newer) d.stderr.write(`${s.dim(`voight ${update.newer} is available: run voight update`)}\n`)
   const where = base === DEFAULT_GATEWAY ? 'Voight' : base
   d.stderr.write(`${s.dim(`Opening ${tool.name} with ${model.name} on ${where}`)}\n`)
@@ -176,11 +185,11 @@ function logout(d: Deps): number {
 /** Runs the tool in this terminal and returns its exit code. Ctrl+C belongs to the tool. */
 export function spawnTool(command: string, args: string[], env: NodeJS.ProcessEnv): Promise<number> {
   return new Promise((resolve) => {
-    // Windows shims (codex.cmd) only run through the shell.
-    const viaShell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(command)
-    const child = viaShell
-      ? spawn([command, ...args].map(quoteForCmd).join(' '), { stdio: 'inherit', env, shell: true })
-      : spawn(command, args, { stdio: 'inherit', env })
+    // Windows: npm installs tools as .cmd shims, which only cmd.exe runs (arguments escaped for it).
+    const child =
+      process.platform === 'win32' && needsCmd(command)
+        ? spawn(env.ComSpec || env.COMSPEC || 'cmd.exe', cmdInvocation(command, args), { stdio: 'inherit', env, windowsVerbatimArguments: true })
+        : spawn(command, args, { stdio: 'inherit', env })
     const ignore = () => {}
     const forward = () => child.kill('SIGTERM')
     process.on('SIGINT', ignore)
@@ -198,8 +207,28 @@ export function spawnTool(command: string, args: string[], env: NodeJS.ProcessEn
   })
 }
 
-function quoteForCmd(arg: string): string {
-  return /^[\w\-./:=\\]+$/.test(arg) ? arg : `"${arg.replace(/"/g, '""')}"`
+/** `<tool> --version`, run the same way the tool will be (through cmd.exe for a .cmd shim). */
+export function readToolVersion(path: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    const [cmd, args, opts] =
+      process.platform === 'win32' && needsCmd(path)
+        ? [process.env.ComSpec || 'cmd.exe', cmdInvocation(path, ['--version']), { windowsVerbatimArguments: true }]
+        : [path, ['--version'], {}]
+    try {
+      execFile(cmd, args, { timeout: 10_000, ...opts }, (err, stdout) => resolve(err ? null : String(stdout).trim() || null))
+    } catch {
+      resolve(null)
+    }
+  })
+}
+
+/** After a Windows update the previous binary is left as voight.exe.old (a running .exe cannot be replaced): remove it. */
+function cleanUpOldBinary(): void {
+  try {
+    rmSync(`${process.execPath}.old`, { force: true })
+  } catch {
+    // Still in use by another voight window: next time.
+  }
 }
 
 const HELP = `voight: open the coding agent you already use, connected to Voight.
