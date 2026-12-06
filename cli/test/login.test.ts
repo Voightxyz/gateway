@@ -54,7 +54,7 @@ test('approvalUrl points at the panel page with port, state and name', () => {
 })
 
 test('computerName drops .local and odd characters', () => {
-  assert.equal(computerName('Dangels-MacBook-Pro.local'), 'Dangels-MacBook-Pro')
+  assert.equal(computerName('Alexs-MacBook-Pro.local'), 'Alexs-MacBook-Pro')
   assert.equal(computerName('<script>'), 'script')
   assert.equal(computerName('***'), 'this computer')
 })

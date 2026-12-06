@@ -50,7 +50,7 @@ export function approvalUrl(dashboard: string, port: number, state: string, name
   return url.toString()
 }
 
-/** "Dangels-MacBook-Pro.local" → "Dangels-MacBook-Pro": shown on the approval page and in the key's name. */
+/** "Alexs-MacBook-Pro.local" → "Alexs-MacBook-Pro": shown on the approval page and in the key's name. */
 export function computerName(raw: string = hostname()): string {
   const name = raw.replace(/\.(local|lan|home|localdomain)$/i, '').replace(/[^\w .\-]/g, '').trim().slice(0, 48)
   return name || 'this computer'
