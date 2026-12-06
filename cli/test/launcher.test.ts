@@ -343,10 +343,10 @@ test('findExecutable on Windows tries PATHEXT (codex.CMD)', () => {
   assert.equal(findExecutable('claude', { Path: dir }, 'win32'), null)
   // npm writes `opencode` (for Git Bash) next to `opencode.cmd`: Windows can only run the .cmd.
   writeFileSync(join(dir, 'opencode'), '#!/bin/sh\n')
-  writeFileSync(join(dir, 'opencode.cmd'), '@echo off\r\n')
-  // Windows (and macOS) file names are case-insensitive: compare that way.
-  assert.equal(findExecutable('opencode', { Path: dir, PATHEXT: '.EXE;.CMD' }, 'win32')?.toLowerCase(), join(dir, 'opencode.cmd').toLowerCase())
-  assert.equal(findExecutable('opencode.cmd', { Path: dir, PATHEXT: '.EXE;.CMD' }, 'win32')?.toLowerCase(), join(dir, 'opencode.cmd').toLowerCase())
+  // Same case as PATHEXT: this test also runs on case-sensitive Linux (Windows itself ignores case).
+  writeFileSync(join(dir, 'opencode.CMD'), '@echo off\r\n')
+  assert.equal(findExecutable('opencode', { Path: dir, PATHEXT: '.EXE;.CMD' }, 'win32'), join(dir, 'opencode.CMD'))
+  assert.equal(findExecutable('opencode.CMD', { Path: dir, PATHEXT: '.EXE;.CMD' }, 'win32'), join(dir, 'opencode.CMD'))
 })
 
 test('cmd.exe escaping (cross-spawn rules): quotes, spaces and metacharacters survive both parses', () => {
