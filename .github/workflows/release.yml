@@ -23,8 +23,6 @@ env:
 jobs:
   binaries:
     name: Binary (${{ matrix.name }})
-    # Launcher releases (voight-v*) have their own workflow: release-voight.yml.
-    if: ${{ !startsWith(github.event.release.tag_name || inputs.tag, 'voight-') }}
     strategy:
       fail-fast: false
       matrix:
@@ -72,8 +70,6 @@ jobs:
 
   checksums:
     name: Checksums and SBOM
-    # Launcher releases (voight-v*) have their own workflow: release-voight.yml.
-    if: ${{ !startsWith(github.event.release.tag_name || inputs.tag, 'voight-') }}
     needs: binaries
     runs-on: ubuntu-latest
     permissions:
@@ -100,8 +96,6 @@ jobs:
 
   container:
     name: Container image
-    # Launcher releases (voight-v*) have their own workflow: release-voight.yml.
-    if: ${{ !startsWith(github.event.release.tag_name || inputs.tag, 'voight-') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
