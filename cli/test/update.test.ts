@@ -107,7 +107,7 @@ test('voight update: downloads, verifies and swaps the binary in place', { skip:
     const target = join(dir, 'voight')
     writeFileSync(target, '#!/bin/sh\necho old\n')
     const o = out()
-    const code = await selfUpdate({ env: { VOIGHT_DOWNLOAD_URL: url }, fetch: async (u, init) => (String(u).includes('api.github.com') ? new Response(JSON.stringify(RELEASES)) : fetch(u, init)), out: o.stream, version: '0.1.0', execPath: target, isBinary: true })
+    const code = await selfUpdate({ env: { VOIGHT_DOWNLOAD_URL: url }, fetch: async (u, init) => (new URL(String(u)).hostname === 'api.github.com' ? new Response(JSON.stringify(RELEASES)) : fetch(u, init)), out: o.stream, version: '0.1.0', execPath: target, isBinary: true })
     assert.equal(code, 0, o.text())
     assert.equal(readFileSync(target, 'utf8'), '#!/bin/sh\necho new\n')
     assert.match(o.text(), /Updated to voight 0\.1\.10/)
