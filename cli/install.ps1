@@ -68,11 +68,15 @@
       if ($line -match '^([a-fA-F0-9]{64})\s+\*?(.+)$' -and $Matches[2].Trim() -eq $asset) { $expected = $Matches[1].ToLower() }
     }
     if (-not $expected) { Fail "no checksum published for $asset" }
-    $actual = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLower()
+    # .NET directly: Get-FileHash and Expand-Archive are script functions that Windows PowerShell 5.1
+    # may fail to load when it inherits PowerShell 7's module path.
+    $stream = [IO.File]::OpenRead($zip)
+    try { $actual = ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($stream))).Replace('-', '').ToLower() } finally { $stream.Dispose() }
     if ($actual -ne $expected) { Fail 'checksum mismatch: the download is not the published file' }
 
     $unpacked = Join-Path $tmp 'unpacked'
-    Expand-Archive -Path $zip -DestinationPath $unpacked -Force
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $unpacked)
     $exe = Join-Path $unpacked 'voight.exe'
     if (-not (Test-Path $exe -PathType Leaf)) { Fail 'the archive does not hold voight.exe' }
 

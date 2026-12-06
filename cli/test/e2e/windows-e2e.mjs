@@ -139,7 +139,7 @@ for (const shell of ['pwsh', 'powershell']) {
   const r = await installer(shell, dir, shell === 'powershell' ? { VOIGHT_NO_MODIFY_PATH: '1' } : {})
   const exe = join(dir, 'voight.exe')
   check(r.status === 0 && existsSync(exe), `${shell}: irm | iex installs voight.exe${r.status !== 0 ? `\n${r.stdout}\n${r.stderr}` : ''}`)
-  check(new RegExp(`Installing voight ${expectedVersion.replace(/\./g, '\\.')}`).test(r.stdout), `${shell}: picks voight-v${expectedVersion}, not the gateway release`)
+  check(r.stdout.includes(`Installing voight ${expectedVersion} `), `${shell}: picks voight-v${expectedVersion}, not the gateway release`)
   if (existsSync(exe)) {
     const v = spawnSync(exe, ['--version'], { encoding: 'utf8' })
     check(v.stdout.trim() === expectedVersion, `${shell}: installed voight.exe runs (--version ${v.stdout.trim()})`)
