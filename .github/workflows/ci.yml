@@ -32,8 +32,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
         node: [20, 22]
+        exclude:
+          # Node 20 does not expand the test glob itself, and cmd.exe does not either.
+          - os: windows-latest
+            node: 20
     defaults:
       run:
         working-directory: cli
@@ -53,3 +57,33 @@ jobs:
       - name: shellcheck install.sh
         if: runner.os == 'Linux'
         run: shellcheck install.sh
+
+  cli-windows-e2e:
+    name: voight launcher on Windows (installer and real tools)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Gateway engine
+        run: |
+          npm ci
+          npm run build
+      - name: voight.exe, packaged like a release
+        working-directory: cli
+        shell: pwsh
+        run: |
+          npm ci
+          npm run build:binary
+          Copy-Item bin/voight-windows-x64.exe bin/voight.exe
+          Compress-Archive -Path bin/voight.exe -DestinationPath bin/voight-windows-x64.zip -Force
+      - name: The real tools (npm installs them as .cmd shims)
+        run: npm install -g @openai/codex @opencode/cli @anthropic-ai/claude-code
+      - name: End to end
+        shell: pwsh
+        run: |
+          $version = node -p "require('./cli/package.json').version"
+          node cli/test/e2e/windows-e2e.mjs cli/bin/voight-windows-x64.zip $version

@@ -50,6 +50,7 @@ arch=$(uname -m)
 case "$os" in
   Darwin) os=macos ;;
   Linux) os=linux ;;
+  MINGW* | MSYS* | CYGWIN*) fail "on Windows, run this in PowerShell instead: irm https://voight.xyz/install.ps1 | iex" ;;
   *) fail "this installer supports macOS and Linux (found $os)" ;;
 esac
 case "$arch" in

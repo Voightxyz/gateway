@@ -2,9 +2,19 @@
 
 Open the coding agent you already use, connected to Voight, with one command.
 
+macOS and Linux:
+
 ```bash
 curl -fsSL https://voight.xyz/install | sh
 ```
+
+Windows (PowerShell):
+
+```powershell
+irm https://voight.xyz/install.ps1 | iex
+```
+
+Then:
 
 ```bash
 voight run
@@ -21,7 +31,7 @@ voight run
 |---|---|
 | Claude Code | Environment variables (`ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, the model variables) |
 | Codex | `-c` overrides for a `voight` provider, with the key in `VOIGHT_API_KEY` |
-| OpenCode | Inline config in `OPENCODE_CONFIG_CONTENT`, with the key in `VOIGHT_API_KEY` |
+| OpenCode | Inline config in `OPENCODE_CONFIG_CONTENT`, with the key in `VOIGHT_API_KEY`. OpenCode 2 also gets `--standalone`, so its background service never keeps Voight's settings after the session |
 
 Open one directly with `voight run codex` (or `claude`, `opencode`). Anything after the tool name goes to the tool:
 
@@ -49,7 +59,7 @@ Options for `run`: `--model <id>` skips the model menu, `--url <gateway>` uses a
 - **It never sends an Anthropic key you already have** to Voight: Claude Code gets an empty `ANTHROPIC_API_KEY` for the session.
 - **No telemetry.** The only requests are to the gateway (models and your key's status) and, once a day, to GitHub to see if a newer voight exists.
 
-The key lives in `~/.config/voight/credentials.json`, readable only by your user.
+The key lives in `~/.config/voight/credentials.json` (`%APPDATA%\voight\credentials.json` on Windows), readable only by your user.
 
 ## Servers and CI
 
@@ -74,11 +84,14 @@ Or set `VOIGHT_GATEWAY_URL`.
 | Variable | Default |
 |---|---|
 | `VOIGHT_VERSION` | the latest release |
-| `VOIGHT_INSTALL_DIR` | `~/.local/bin` |
+| `VOIGHT_INSTALL_DIR` | `~/.local/bin` (Windows: `%USERPROFILE%\.local\bin`) |
+| `VOIGHT_NO_MODIFY_PATH` | Windows only: set to `1` to leave PATH alone |
 
-The installer supports macOS and Linux (x64 and arm64), needs no sudo, and checks every download against the release's `SHA256SUMS`. Each archive also has build provenance: `gh attestation verify voight-macos-arm64.tar.gz --repo Voightxyz/gateway`.
+The installers support macOS and Linux (x64 and arm64) and Windows (x64; ARM64 runs it too). They need no sudo or administrator rights, and check every download against the release's `SHA256SUMS`. Each archive also has build provenance: `gh attestation verify voight-macos-arm64.tar.gz --repo Voightxyz/gateway`.
 
-To uninstall: `rm ~/.local/bin/voight` and `rm -r ~/.config/voight`.
+On macOS and Linux the installer only prints the line to add `~/.local/bin` to your PATH. On Windows it adds the folder to your user PATH, as Windows installers do, and says so.
+
+To uninstall: `rm ~/.local/bin/voight` and `rm -r ~/.config/voight`. On Windows, delete `voight.exe` from `%USERPROFILE%\.local\bin`, remove that folder from your user PATH, and delete `%APPDATA%\voight`.
 
 ## License
 

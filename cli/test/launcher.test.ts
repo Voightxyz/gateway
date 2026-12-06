@@ -57,8 +57,8 @@ test('parseArgs: errors are usage errors', () => {
 // ── config ──────────────────────────────────────────────────────────────
 
 test('configDir: XDG on Linux and macOS, APPDATA on Windows', () => {
-  assert.equal(configDir({}, 'linux', '/home/a'), '/home/a/.config/voight')
-  assert.equal(configDir({ XDG_CONFIG_HOME: '/x' }, 'darwin', '/Users/a'), '/x/voight')
+  assert.equal(configDir({}, 'linux', '/home/a'), join('/home/a', '.config', 'voight'))
+  assert.equal(configDir({ XDG_CONFIG_HOME: '/x' }, 'darwin', '/Users/a'), join('/x', 'voight'))
   assert.equal(configDir({ APPDATA: 'C:\\Users\\a\\AppData\\Roaming' }, 'win32', 'C:\\Users\\a').endsWith('voight'), true)
 })
 
