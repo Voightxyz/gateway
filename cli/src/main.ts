@@ -6,6 +6,7 @@ import { checkKey, contextLabel, DEFAULT_GATEWAY, fetchModels, gatewayUrl, Gatew
 import { browserLogin, type LoginContext } from './login.js'
 import { childEnv, findTool, planLaunch, TOOLS, type Tool } from './tools.js'
 import { Cancelled, select, style, type Choice } from './ui.js'
+import { checkForUpdate, isInstalledBinary, selfUpdate } from './update.js'
 import { VERSION } from './version.js'
 import { findExecutable } from './which.js'
 
@@ -19,6 +20,9 @@ export type Deps = {
   findExecutable: (command: string) => string | null
   spawn: (command: string, args: string[], env: NodeJS.ProcessEnv) => Promise<number>
   login: (ctx: LoginContext) => Promise<string>
+  /** True when running as the installed binary (update checks only make sense there). */
+  isBinary: () => boolean
+  now: () => number
 }
 
 export function defaultDeps(): Deps {
@@ -32,6 +36,8 @@ export function defaultDeps(): Deps {
     findExecutable: (command) => findExecutable(command),
     spawn: spawnTool,
     login: browserLogin,
+    isBinary: isInstalledBinary,
+    now: Date.now,
   }
 }
 
@@ -53,8 +59,7 @@ export async function main(argv: string[], deps: Partial<Deps> = {}): Promise<nu
       case 'logout':
         return logout(d)
       case 'update':
-        d.stderr.write('voight update is not available in this build yet.\n')
-        return 1
+        return await selfUpdate({ env: d.env, fetch: d.fetch, out: d.stderr, version: VERSION, isBinary: d.isBinary() })
       case 'run':
         return await run(cmd, d)
     }
@@ -92,8 +97,14 @@ async function run(cmd: Extract<Command, { name: 'run' }>, d: Deps): Promise<num
     return 1
   }
 
-  // 3. The models, and whether the key still works (one round trip each, in parallel).
-  const [models, keyWorks] = await Promise.all([fetchModels(base, d.fetch), checkKey(base, key.key, d.fetch)])
+  // 3. The models, whether the key still works, and (once a day) whether a newer voight exists: in parallel.
+  const state = readState(d.configDir)
+  const [models, keyWorks, update] = await Promise.all([
+    fetchModels(base, d.fetch),
+    checkKey(base, key.key, d.fetch),
+    checkForUpdate({ version: VERSION, lastCheck: state.updateCheckedAt, known: state.latestVersion, now: d.now(), fetch: d.fetch, enabled: d.isBinary() }).catch(() => ({ newer: null })),
+  ])
+  if ('checkedAt' in update && update.checkedAt) writeState(d.configDir, { updateCheckedAt: update.checkedAt, latestVersion: update.latest })
   if (!keyWorks) {
     if (key.source === 'env') throw new UsageError('The gateway refused VOIGHT_API_KEY. Check the key in dashboard.voight.xyz/router/keys.')
     if (!interactive(d)) throw new UsageError('This computer\'s Voight key no longer works. Run "voight login".')
@@ -107,6 +118,7 @@ async function run(cmd: Extract<Command, { name: 'run' }>, d: Deps): Promise<num
 
   // 5. Open the tool, with Voight for this session only.
   const plan = planLaunch(tool.id, { base, key: key.key, model, args: cmd.toolArgs })
+  if (update.newer) d.stderr.write(`${s.dim(`voight ${update.newer} is available: run voight update`)}\n`)
   const where = base === DEFAULT_GATEWAY ? 'Voight' : base
   d.stderr.write(`${s.dim(`Opening ${tool.name} with ${model.name} on ${where}`)}\n`)
   return d.spawn(path, plan.args, childEnv(d.env as NodeJS.ProcessEnv, plan))
