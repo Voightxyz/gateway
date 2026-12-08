@@ -4,6 +4,30 @@ Claude Code speaks the Anthropic Messages API. Voight Gateway translates it to O
 
 **Tested:** Claude Code 2.1.331 with Qwen 3.8 27B. Writing, editing and reading files, running commands, parallel tool calls and failing tools all worked.
 
+## The quick way: voight
+
+[voight](https://github.com/Voightxyz/cli) opens Claude Code connected to a Voight Gateway for that session only. Claude Code's own settings are not touched.
+
+```bash
+curl -fsSL https://voight.xyz/install | sh
+```
+
+(Or `brew install voightxyz/tap/voight`. Windows and other options are in the [voight README](https://github.com/Voightxyz/cli#readme).)
+
+With the hosted Voight Gateway, which signs you in through the browser the first time:
+
+```bash
+voight run claude
+```
+
+With your own gateway, started as in step 1 below:
+
+```bash
+VOIGHT_API_KEY=your-token voight run claude --url http://127.0.0.1:4000
+```
+
+`VOIGHT_API_KEY` is the token from `--auth-token-env`, or any text if the gateway runs without one. To keep the setting in Claude Code instead, follow the steps below.
+
 ## 1. Start the gateway
 
 ```bash

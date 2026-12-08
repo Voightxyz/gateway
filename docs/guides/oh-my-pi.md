@@ -4,6 +4,30 @@ Oh My Pi (`omp`) adds custom providers through a `models.yml` file. Point one at
 
 **Tested:** Oh My Pi 19.2.1 with Qwen 3.8 27B. Fixing code until its tests passed, and creating and running a new file, all worked.
 
+## The quick way: voight
+
+[voight](https://github.com/Voightxyz/cli) opens Oh My Pi connected to a Voight Gateway for that session only. Oh My Pi's own settings are not touched.
+
+```bash
+curl -fsSL https://voight.xyz/install | sh
+```
+
+(Or `brew install voightxyz/tap/voight`. Windows and other options are in the [voight README](https://github.com/Voightxyz/cli#readme).)
+
+With the hosted Voight Gateway, which signs you in through the browser the first time:
+
+```bash
+voight run omp
+```
+
+With your own gateway, started as in step 1 below:
+
+```bash
+VOIGHT_API_KEY=your-token voight run omp --url http://127.0.0.1:4000
+```
+
+`VOIGHT_API_KEY` is the token from `--auth-token-env`, or any text if the gateway runs without one. To keep the setting in Oh My Pi instead, follow the steps below.
+
 ## 1. Start the gateway
 
 ```bash

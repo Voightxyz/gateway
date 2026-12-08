@@ -4,6 +4,30 @@ OpenCode talks to OpenAI-compatible APIs, so it reaches Voight Gateway directly.
 
 **Tested:** OpenCode 1.19.6 with Qwen 3.8 27B. Writing, reading and editing files, running commands, and fixing code until its tests passed all worked.
 
+## The quick way: voight
+
+[voight](https://github.com/Voightxyz/cli) opens OpenCode connected to a Voight Gateway for that session only. OpenCode's own settings are not touched.
+
+```bash
+curl -fsSL https://voight.xyz/install | sh
+```
+
+(Or `brew install voightxyz/tap/voight`. Windows and other options are in the [voight README](https://github.com/Voightxyz/cli#readme).)
+
+With the hosted Voight Gateway, which signs you in through the browser the first time:
+
+```bash
+voight run opencode
+```
+
+With your own gateway, started as in step 1 below:
+
+```bash
+VOIGHT_API_KEY=your-token voight run opencode --url http://127.0.0.1:4000
+```
+
+`VOIGHT_API_KEY` is the token from `--auth-token-env`, or any text if the gateway runs without one. To keep the setting in OpenCode instead, follow the steps below.
+
 ## 1. Start the gateway
 
 ```bash
