@@ -4,6 +4,30 @@ Aider reaches OpenAI-compatible APIs through two environment variables. Point th
 
 **Tested:** Aider 0.86.2 with Qwen 3.8 27B, with both the `whole` and `diff` edit formats. Fixing code until its tests passed, and adding a function with its test, both worked.
 
+## The quick way: voight
+
+[voight](https://github.com/Voightxyz/cli) opens Aider connected to a Voight Gateway for that session only. Aider's own settings are not touched.
+
+```bash
+curl -fsSL https://voight.xyz/install | sh
+```
+
+(Or `brew install voightxyz/tap/voight`. Windows and other options are in the [voight README](https://github.com/Voightxyz/cli#readme).)
+
+With the hosted Voight Gateway, which signs you in through the browser the first time:
+
+```bash
+voight run aider
+```
+
+With your own gateway, started as in step 1 below:
+
+```bash
+VOIGHT_API_KEY=your-token voight run aider --url http://127.0.0.1:4000
+```
+
+`VOIGHT_API_KEY` is the token from `--auth-token-env`, or any text if the gateway runs without one. To keep the setting in Aider instead, follow the steps below.
+
 ## 1. Start the gateway
 
 ```bash

@@ -4,6 +4,30 @@ Pi (`@earendil-works/pi-coding-agent`, formerly `@mariozechner/pi-coding-agent`)
 
 **Tested:** Pi 1.7.0 (and 0.73.1 under the old package name) with Qwen 3.8 27B. Creating and running files, and fixing code until its tests passed, all worked.
 
+## The quick way: voight
+
+[voight](https://github.com/Voightxyz/cli) opens Pi connected to a Voight Gateway for that session only. Pi's own settings are not touched.
+
+```bash
+curl -fsSL https://voight.xyz/install | sh
+```
+
+(Or `brew install voightxyz/tap/voight`. Windows and other options are in the [voight README](https://github.com/Voightxyz/cli#readme).)
+
+With the hosted Voight Gateway, which signs you in through the browser the first time:
+
+```bash
+voight run pi
+```
+
+With your own gateway, started as in step 1 below:
+
+```bash
+VOIGHT_API_KEY=your-token voight run pi --url http://127.0.0.1:4000
+```
+
+`VOIGHT_API_KEY` is the token from `--auth-token-env`, or any text if the gateway runs without one. To keep the setting in Pi instead, follow the steps below.
+
 ## 1. Start the gateway
 
 ```bash

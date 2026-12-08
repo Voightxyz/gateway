@@ -4,6 +4,30 @@ Codex CLI speaks only the OpenAI Responses API. Voight Gateway translates it to 
 
 **Tested:** Codex CLI 0.172.0 with Qwen 3.8 27B. Creating, running and editing files, and fixing code until its tests passed, all worked. Token counts matched the ones Codex reports.
 
+## The quick way: voight
+
+[voight](https://github.com/Voightxyz/cli) opens Codex connected to a Voight Gateway for that session only. Codex's own settings are not touched.
+
+```bash
+curl -fsSL https://voight.xyz/install | sh
+```
+
+(Or `brew install voightxyz/tap/voight`. Windows and other options are in the [voight README](https://github.com/Voightxyz/cli#readme).)
+
+With the hosted Voight Gateway, which signs you in through the browser the first time:
+
+```bash
+voight run codex
+```
+
+With your own gateway, started as in step 1 below:
+
+```bash
+VOIGHT_API_KEY=your-token voight run codex --url http://127.0.0.1:4000
+```
+
+`VOIGHT_API_KEY` is the token from `--auth-token-env`, or any text if the gateway runs without one. To keep the setting in Codex instead, follow the steps below.
+
 ## 1. Start the gateway
 
 ```bash

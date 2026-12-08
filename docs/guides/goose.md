@@ -4,6 +4,30 @@ Goose adds custom OpenAI-compatible providers as small JSON files. Point one at 
 
 **Tested:** Goose 1.61.1 with Qwen 3.8 27B. Fixing code until its tests passed, and creating and running a new file, all worked.
 
+## The quick way: voight
+
+[voight](https://github.com/Voightxyz/cli) opens Goose connected to a Voight Gateway for that session only. Goose's own settings are not touched.
+
+```bash
+curl -fsSL https://voight.xyz/install | sh
+```
+
+(Or `brew install voightxyz/tap/voight`. Windows and other options are in the [voight README](https://github.com/Voightxyz/cli#readme).)
+
+With the hosted Voight Gateway, which signs you in through the browser the first time:
+
+```bash
+voight run goose
+```
+
+With your own gateway, started as in step 1 below:
+
+```bash
+VOIGHT_API_KEY=your-token voight run goose --url http://127.0.0.1:4000
+```
+
+`VOIGHT_API_KEY` is the token from `--auth-token-env`, or any text if the gateway runs without one. To keep the setting in Goose instead, follow the steps below.
+
 ## 1. Start the gateway
 
 ```bash
