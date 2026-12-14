@@ -234,7 +234,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Hosted version
 
-[Voight](https://voight.xyz/router), the verified marketplace for AI models, runs this same engine behind a single Voight key: open models from verified providers, one balance, a monthly limit per key and every call with its exact cost. Get a key at [dashboard.voight.xyz/router](https://dashboard.voight.xyz/router).
+[Voight](https://voight.xyz/router), the open inference market, runs this same engine behind a single Voight key: open models from independent providers at the best available prices, one balance, a monthly limit per key and every call with its exact cost. Get a key at [dashboard.voight.xyz/router](https://dashboard.voight.xyz/router).
 
 To open the coding agent you already use on it, with no key to copy, use [voight](https://github.com/Voightxyz/cli):
 
