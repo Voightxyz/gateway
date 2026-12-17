@@ -11,7 +11,7 @@
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Voightxyz/gateway/badge)](https://scorecard.dev/viewer/?uri=github.com/Voightxyz/gateway)
 
-**[Guides](docs/guides/README.md)** · **[npm](https://www.npmjs.com/package/@voightxyz/gateway)** · **[Hosted on Voight](https://voight.xyz/router)** · **[Changelog](CHANGELOG.md)**
+**[Guides](docs/guides/README.md)** · **[npm](https://www.npmjs.com/package/@voightxyz/gateway)** · **[Hosted on Voight](https://voight.xyz/gateway)** · **[Changelog](CHANGELOG.md)**
 
 **Coding agents and AI apps are tied to one API format, and open models often break their tool calls.** Voight Gateway sits in between, so any agent or app that speaks the OpenAI or Anthropic API can use any OpenAI-compatible model: a hosted provider, or your own vLLM, llama.cpp, Ollama or LM Studio.
 
@@ -42,6 +42,8 @@ Each agent below was run end to end through the gateway: editing files, running 
 | Roo Code | OpenAI Chat Completions | [roo-code.md](docs/guides/roo-code.md) |
 
 Your own app works the same way: point any OpenAI or Anthropic SDK, or plain HTTP, at the gateway.
+
+> **Don't want to host it yourself?** Use the hosted version on Voight: one API key, no server to run, and Qwen 3.8 free for verified accounts. [Get a key](https://dashboard.voight.xyz/models)
 
 ## Quick start
 
@@ -234,7 +236,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Hosted version
 
-[Voight](https://voight.xyz/router), the open inference market, runs this same engine behind a single Voight key: open models from independent providers at the best available prices, one balance, a monthly limit per key and every call with its exact cost. Get a key at [dashboard.voight.xyz/router](https://dashboard.voight.xyz/router).
+[Voight](https://voight.xyz/gateway), the open inference market, runs this same engine behind a single Voight key: open models from independent providers at the best available prices, one balance, a monthly limit per key and every call with its exact cost. Get a key at [dashboard.voight.xyz](https://dashboard.voight.xyz/models).
 
 To open the coding agent you already use on it, with no key to copy, use [voight](https://github.com/Voightxyz/cli):
 
