@@ -51,12 +51,13 @@ These open-source projects ship Voight as a provider or document how to connect 
 
 | Project | Stars | What is there |
 |---|---|---|
-| [Hermes Agent](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/voight.yaml) | ![stars](https://img.shields.io/github/stars/NousResearch/hermes-agent?style=flat&label=%E2%98%85&color=444) | Plugin in the official catalog |
-| [claw-code](https://github.com/ultraworkers/claw-code/pull/4154) | ![stars](https://img.shields.io/github/stars/ultraworkers/claw-code?style=flat&label=%E2%98%85&color=444) | Setup guide in the official docs |
-| [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo/pull/2020) | ![stars](https://img.shields.io/github/stars/harry0703/MoneyPrinterTurbo?style=flat&label=%E2%98%85&color=444) | Built-in provider |
-| [claude-mem](https://github.com/thedotmack/claude-mem/pull/8192) | ![stars](https://img.shields.io/github/stars/thedotmack/claude-mem?style=flat&label=%E2%98%85&color=444) | Built-in provider preset |
-| [Fabric](https://github.com/danielmiessler/Fabric/pull/2498) | ![stars](https://img.shields.io/github/stars/danielmiessler/Fabric?style=flat&label=%E2%98%85&color=444) | Built-in provider |
-| [DeepChat](https://github.com/ThinkInAIXYZ/deepchat/pull/2839) | ![stars](https://img.shields.io/github/stars/ThinkInAIXYZ/deepchat?style=flat&label=%E2%98%85&color=444) | Built-in provider |
+| [Hermes Agent](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/voight.yaml) | ★ 276K | Plugin in the official catalog |
+| [claw-code](https://github.com/ultraworkers/claw-code/pull/4154) | ★ 194K | Setup guide in the official docs |
+| [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo/pull/2020) | ★ 151K | Built-in provider |
+| [claude-mem](https://github.com/thedotmack/claude-mem/pull/8192) | ★ 124K | Built-in provider preset |
+| [Fabric](https://github.com/danielmiessler/Fabric/pull/2498) | ★ 45K | Built-in provider |
+| [DeepChat](https://github.com/ThinkInAIXYZ/deepchat/pull/2839) | ★ 6.4K | Built-in provider |
+| [WebBrain](https://github.com/webbrain-one/webbrain/pull/3585) | ★ 1.9K | Built-in provider |
 
 Want Voight in your project? [Open an issue](https://github.com/Voightxyz/gateway/issues).
 
