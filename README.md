@@ -45,6 +45,21 @@ Your own app works the same way: point any OpenAI or Anthropic SDK, or plain HTT
 
 > **Don't want to host it yourself?** Use the hosted version on Voight: one API key, no server to run, and Qwen 3.8 free for verified accounts. [Get a key](https://dashboard.voight.xyz/models)
 
+## Where Voight is built in
+
+These open-source projects ship Voight as a provider or document how to connect it, through the hosted version.
+
+| Project | Stars | What is there |
+|---|---|---|
+| [Hermes Agent](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/voight.yaml) | ![stars](https://img.shields.io/github/stars/NousResearch/hermes-agent?style=flat&label=%E2%98%85&color=444) | Plugin in the official catalog |
+| [claw-code](https://github.com/ultraworkers/claw-code/pull/4154) | ![stars](https://img.shields.io/github/stars/ultraworkers/claw-code?style=flat&label=%E2%98%85&color=444) | Setup guide in the official docs |
+| [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo/pull/2020) | ![stars](https://img.shields.io/github/stars/harry0703/MoneyPrinterTurbo?style=flat&label=%E2%98%85&color=444) | Built-in provider |
+| [claude-mem](https://github.com/thedotmack/claude-mem/pull/8192) | ![stars](https://img.shields.io/github/stars/thedotmack/claude-mem?style=flat&label=%E2%98%85&color=444) | Built-in provider preset |
+| [Fabric](https://github.com/danielmiessler/Fabric/pull/2498) | ![stars](https://img.shields.io/github/stars/danielmiessler/Fabric?style=flat&label=%E2%98%85&color=444) | Built-in provider |
+| [DeepChat](https://github.com/ThinkInAIXYZ/deepchat/pull/2839) | ![stars](https://img.shields.io/github/stars/ThinkInAIXYZ/deepchat?style=flat&label=%E2%98%85&color=444) | Built-in provider |
+
+Want Voight in your project? [Open an issue](https://github.com/Voightxyz/gateway/issues).
+
 ## Quick start
 
 Start the gateway in front of your provider. Keys are read from environment variables, never from arguments.
