@@ -63,6 +63,7 @@ These open-source projects ship Voight as a provider or document how to connect 
 | [chatgpt-web](https://github.com/Niek/chatgpt-web/pull/758) | ★ 2K | Built-in provider |
 | [WebBrain](https://github.com/webbrain-one/webbrain/pull/3585) | ★ 1.9K | Built-in provider |
 | [chunkhound](https://github.com/chunkhound/chunkhound/pull/822) | ★ 1.5K | Built-in provider |
+| [agenticos](https://github.com/vstorm-co/agenticos/blob/main/docs/models.md) | ★ 1.1K | Built-in provider |
 
 Want Voight in your project? [Open an issue](https://github.com/Voightxyz/gateway/issues).
 
