@@ -59,6 +59,8 @@ These open-source projects ship Voight as a provider or document how to connect 
 | [FunClip](https://github.com/modelscope/FunClip/pull/317) | ★ 6.7K | Built-in provider |
 | [DeepChat](https://github.com/ThinkInAIXYZ/deepchat/pull/2839) | ★ 6.4K | Built-in provider |
 | [gajae-code](https://github.com/Yeachan-Heo/gajae-code/pull/8948) | ★ 3.2K | Built-in provider |
+| [Paca](https://github.com/Paca-AI/paca/pull/1203) | ★ 2.2K | Built-in provider |
+| [chatgpt-web](https://github.com/Niek/chatgpt-web/pull/758) | ★ 2K | Built-in provider |
 | [WebBrain](https://github.com/webbrain-one/webbrain/pull/3585) | ★ 1.9K | Built-in provider |
 | [chunkhound](https://github.com/chunkhound/chunkhound/pull/822) | ★ 1.5K | Built-in provider |
 
