@@ -54,6 +54,7 @@ These open-source projects ship Voight as a provider or document how to connect 
 | [Hermes Agent](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/voight.yaml) | ★ 278K | Plugin in the official catalog |
 | [claw-code](https://github.com/ultraworkers/claw-code/pull/4154) | ★ 194K | Setup guide in the official docs |
 | [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo/pull/2020) | ★ 151K | Built-in provider |
+| [LangChain](https://github.com/langchain-ai/docs/pull/9259) | ★ 151K | Listed in the official provider docs |
 | [claude-mem](https://github.com/thedotmack/claude-mem/pull/8192) | ★ 125K | Built-in provider preset |
 | [Fabric](https://github.com/danielmiessler/Fabric/pull/2498) | ★ 45K | Built-in provider |
 | [Cindy](https://github.com/makecindy/cindy/pull/28812) | ★ 12K | Built-in provider preset |
@@ -69,6 +70,7 @@ These open-source projects ship Voight as a provider or document how to connect 
 | [npcpy](https://github.com/NPC-Worldwide/npcpy/pull/557) | ★ 1.5K | Built-in provider |
 | [chunkhound](https://github.com/chunkhound/chunkhound/pull/822) | ★ 1.5K | Built-in provider |
 | [octotools](https://github.com/octotools/octotools/pull/85) | ★ 1.5K | Built-in provider |
+| [MouseTooltipTranslator](https://github.com/ttop32/MouseTooltipTranslator/pull/396) | ★ 1.4K | Built-in provider preset |
 | [agenticos](https://github.com/vstorm-co/agenticos/blob/main/docs/models.md) | ★ 1.1K | Built-in provider |
 
 Want Voight in your project? [Open an issue](https://github.com/Voightxyz/gateway/issues).
