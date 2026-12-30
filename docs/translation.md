@@ -11,7 +11,7 @@ Used by Claude Code and the Anthropic SDKs, on `POST /v1/messages`.
 | `system` (string or blocks) | First `system` message |
 | Mid-conversation `system` messages | Folded in: open models accept one system message, first |
 | `text` and `image` blocks (base64 or URL) | Text and `image_url` parts |
-| `tool_use` / `tool_result` | `tool_calls` / `tool` messages; images a tool returns follow as a user turn |
+| `tool_use` / `tool_result` | `tool_calls` / `tool` messages; images a tool returns follow as a user turn; an `is_error` result is prefixed `Error: `, since OpenAI tool messages have no error flag |
 | `tools`, `tool_choice` (`auto`, `any`, `tool`, `none`), `disable_parallel_tool_use` | `tools`, `tool_choice`, `parallel_tool_calls` |
 | `max_tokens`, `stop_sequences`, `temperature`, `top_p` | `max_tokens`, `stop`, `temperature`, `top_p` |
 | `thinking`, `metadata`, `top_k`, server tools | Dropped |

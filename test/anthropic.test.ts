@@ -116,6 +116,32 @@ test('assistant turn with only a tool call has null content; images become image
   assert.deepEqual(m[3], { role: 'user', content: [{ type: 'image_url', image_url: { url: 'https://x/y.png' } }] })
 })
 
+test('a failed tool result keeps its error: OpenAI tool messages have no is_error flag', () => {
+  const body = ok({
+    model: 'm',
+    messages: [
+      { role: 'user', content: 'run it' },
+      { role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'false' } }] },
+      {
+        role: 'user',
+        content: [
+          { type: 'tool_result', tool_use_id: 't1', is_error: true, content: [{ type: 'text', text: 'exit code 1' }] },
+          { type: 'tool_result', tool_use_id: 't2', is_error: true, content: '' },
+          { type: 'tool_result', tool_use_id: 't3', is_error: true, content: 'Error: already said so' },
+          { type: 'tool_result', tool_use_id: 't4', is_error: false, content: 'fine' },
+        ],
+      },
+    ],
+  })
+  const m = body.messages as Obj[]
+  assert.deepEqual(m.slice(2), [
+    { role: 'tool', tool_call_id: 't1', content: 'Error: exit code 1' },
+    { role: 'tool', tool_call_id: 't2', content: 'Error' },
+    { role: 'tool', tool_call_id: 't3', content: 'Error: already said so' },
+    { role: 'tool', tool_call_id: 't4', content: 'fine' },
+  ])
+})
+
 test('tools and tool_choice map over; server tools and Anthropic-only fields are dropped', () => {
   const body = ok({
     model: 'm',
