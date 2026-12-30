@@ -51,18 +51,24 @@ These open-source projects ship Voight as a provider or document how to connect 
 
 | Project | Stars | What is there |
 |---|---|---|
-| [Hermes Agent](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/voight.yaml) | ★ 276K | Plugin in the official catalog |
+| [Hermes Agent](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/voight.yaml) | ★ 278K | Plugin in the official catalog |
 | [claw-code](https://github.com/ultraworkers/claw-code/pull/4154) | ★ 194K | Setup guide in the official docs |
 | [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo/pull/2020) | ★ 151K | Built-in provider |
-| [claude-mem](https://github.com/thedotmack/claude-mem/pull/8192) | ★ 124K | Built-in provider preset |
+| [claude-mem](https://github.com/thedotmack/claude-mem/pull/8192) | ★ 125K | Built-in provider preset |
 | [Fabric](https://github.com/danielmiessler/Fabric/pull/2498) | ★ 45K | Built-in provider |
+| [Cindy](https://github.com/makecindy/cindy/pull/28812) | ★ 12K | Built-in provider preset |
 | [FunClip](https://github.com/modelscope/FunClip/pull/317) | ★ 6.7K | Built-in provider |
-| [DeepChat](https://github.com/ThinkInAIXYZ/deepchat/pull/2839) | ★ 6.4K | Built-in provider |
+| [DeepChat](https://github.com/ThinkInAIXYZ/deepchat/pull/2839) | ★ 6.5K | Built-in provider |
+| [nanoMuse](https://github.com/nano-muse/nanoMuse/pull/1188) | ★ 5.1K | Built-in provider |
 | [gajae-code](https://github.com/Yeachan-Heo/gajae-code/pull/8948) | ★ 3.2K | Built-in provider |
-| [Paca](https://github.com/Paca-AI/paca/pull/1203) | ★ 2.2K | Built-in provider |
+| [gortex](https://github.com/zzet/gortex/pull/3526) | ★ 3.1K | Built-in provider preset |
+| [Paca](https://github.com/Paca-AI/paca/pull/1203) | ★ 2.3K | Built-in provider |
 | [chatgpt-web](https://github.com/Niek/chatgpt-web/pull/758) | ★ 2K | Built-in provider |
-| [WebBrain](https://github.com/webbrain-one/webbrain/pull/3585) | ★ 1.9K | Built-in provider |
+| [WebBrain](https://github.com/webbrain-one/webbrain/pull/3585) | ★ 2K | Built-in provider |
+| [llama.vscode](https://github.com/ggml-org/llama.vscode/pull/327) | ★ 1.6K | Built-in provider |
+| [npcpy](https://github.com/NPC-Worldwide/npcpy/pull/557) | ★ 1.5K | Built-in provider |
 | [chunkhound](https://github.com/chunkhound/chunkhound/pull/822) | ★ 1.5K | Built-in provider |
+| [octotools](https://github.com/octotools/octotools/pull/85) | ★ 1.5K | Built-in provider |
 | [agenticos](https://github.com/vstorm-co/agenticos/blob/main/docs/models.md) | ★ 1.1K | Built-in provider |
 
 Want Voight in your project? [Open an issue](https://github.com/Voightxyz/gateway/issues).
