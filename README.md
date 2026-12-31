@@ -56,6 +56,7 @@ These open-source projects ship Voight as a provider or document how to connect 
 | [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo/pull/2020) | ★ 151K | Built-in provider |
 | [LangChain](https://github.com/langchain-ai/docs/pull/9259) | ★ 151K | Listed in the official provider docs |
 | [claude-mem](https://github.com/thedotmack/claude-mem/pull/8192) | ★ 125K | Built-in provider preset |
+| [OmniRoute](https://github.com/cheaper-inference/OmniRoute/pull/24272) | ★ 98K | Built-in provider |
 | [Fabric](https://github.com/danielmiessler/Fabric/pull/2498) | ★ 45K | Built-in provider |
 | [Cindy](https://github.com/makecindy/cindy/pull/28812) | ★ 12K | Built-in provider preset |
 | [FunClip](https://github.com/modelscope/FunClip/pull/317) | ★ 6.7K | Built-in provider |
