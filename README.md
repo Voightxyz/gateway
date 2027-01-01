@@ -62,6 +62,7 @@ These open-source projects ship Voight as a provider or document how to connect 
 | [FunClip](https://github.com/modelscope/FunClip/pull/317) | ★ 6.7K | Built-in provider |
 | [DeepChat](https://github.com/ThinkInAIXYZ/deepchat/pull/2839) | ★ 6.5K | Built-in provider |
 | [Jantt](https://github.com/AhmadHassan-BTed/Jantt/pull/90) | ★ 6.2K | Built-in provider |
+| [NVIDIA SkillEvaluator](https://github.com/NVIDIA/SkillEvaluator/pull/1291) | ★ 5.4K | Setup guide in the official docs |
 | [nanoMuse](https://github.com/nano-muse/nanoMuse/pull/1188) | ★ 5.1K | Built-in provider |
 | [TanStack AI](https://github.com/TanStack/ai/pull/2768) | ★ 3.4K | Listed in the official provider docs |
 | [gajae-code](https://github.com/Yeachan-Heo/gajae-code/pull/8948) | ★ 3.2K | Built-in provider |
