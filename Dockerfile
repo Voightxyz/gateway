@@ -4,14 +4,14 @@
 #   docker run --rm -p 4000:4000 -e PROVIDER_API_KEY=... ghcr.io/voightxyz/gateway \
 #     --upstream https://api.your-provider.com/v1 --api-key-env PROVIDER_API_KEY --model your-model-id
 
-FROM node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS build
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 WORKDIR /src
 COPY package.json package-lock.json tsconfig.json tsconfig.build.json ./
 RUN npm ci --ignore-scripts
 COPY src ./src
 RUN npm run build
 
-FROM node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 LABEL org.opencontainers.image.title="Voight Gateway" \
       org.opencontainers.image.description="Open-source AI gateway: any agent or app that speaks the OpenAI or Anthropic API, on any OpenAI-compatible model" \
       org.opencontainers.image.source="https://github.com/Voightxyz/gateway" \
