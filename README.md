@@ -63,9 +63,11 @@ These open-source projects ship Voight as a provider or document how to connect 
 | [DeepChat](https://github.com/ThinkInAIXYZ/deepchat/pull/2839) | ★ 6.5K | Built-in provider |
 | [Jantt](https://github.com/AhmadHassan-BTed/Jantt/pull/90) | ★ 6.2K | Built-in provider |
 | [nanoMuse](https://github.com/nano-muse/nanoMuse/pull/1188) | ★ 5.1K | Built-in provider |
+| [TanStack AI](https://github.com/TanStack/ai/pull/2768) | ★ 3.4K | Listed in the official provider docs |
 | [gajae-code](https://github.com/Yeachan-Heo/gajae-code/pull/8948) | ★ 3.2K | Built-in provider |
 | [gortex](https://github.com/zzet/gortex/pull/3526) | ★ 3.1K | Built-in provider preset |
 | [Paca](https://github.com/Paca-AI/paca/pull/1203) | ★ 2.3K | Built-in provider |
+| [CyberVerse](https://github.com/dsd2077/CyberVerse/pull/77) | ★ 2.1K | Built-in provider |
 | [chatgpt-web](https://github.com/Niek/chatgpt-web/pull/758) | ★ 2K | Built-in provider |
 | [WebBrain](https://github.com/webbrain-one/webbrain/pull/3585) | ★ 2K | Built-in provider |
 | [llama.vscode](https://github.com/ggml-org/llama.vscode/pull/327) | ★ 1.6K | Built-in provider |
