@@ -77,6 +77,9 @@ These open-source projects ship Voight as a provider or document how to connect 
 | [octotools](https://github.com/octotools/octotools/pull/85) | ★ 1.5K | Built-in provider |
 | [MouseTooltipTranslator](https://github.com/ttop32/MouseTooltipTranslator/pull/396) | ★ 1.4K | Built-in provider preset |
 | [agenticos](https://github.com/vstorm-co/agenticos/blob/main/docs/models.md) | ★ 1.1K | Built-in provider |
+| [TimeTracker](https://github.com/DRYTRIX/TimeTracker/pull/1192) | ★ 664 | Built-in provider |
+| [OpenTerminalUI](https://github.com/Hitheshkaranth/OpenTerminalUI/pull/31) | ★ 437 | Built-in provider |
+| [relay-ai](https://github.com/jacob-bd/relay-ai/pull/115) | ★ 231 | Built-in provider template |
 
 Want Voight in your project? [Open an issue](https://github.com/Voightxyz/gateway/issues).
 
