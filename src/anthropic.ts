@@ -169,7 +169,10 @@ function translateMessage(m: Obj, i: number, keepCache = false): { ok: true; out
           }
         }
       }
-      const toolText = texts.join('\n\n')
+      const joined = texts.join('\n\n')
+      // OpenAI tool messages have no error flag, so `is_error` survives as a
+      // prefix; without it a failed tool reads as a successful (or empty) one.
+      const toolText = b.is_error === true && !/^error\b/i.test(joined) ? (joined === '' ? 'Error' : `Error: ${joined}`) : joined
       toolMsgs.push({
         role: 'tool',
         tool_call_id: String(b.tool_use_id ?? ''),
